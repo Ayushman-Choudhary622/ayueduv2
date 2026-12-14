@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ArrowRight, Lock, Mail, ShieldCheck, AlertTriangle } from "lucide-react";
+import { AlertTriangle, ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import type { SafeUser } from "@/types";
 
 export function AdminLogin({ onSuccess }: { onSuccess: (user: SafeUser) => void }) {
@@ -40,26 +39,13 @@ export function AdminLogin({ onSuccess }: { onSuccess: (user: SafeUser) => void 
       <div className="pointer-events-none fixed -bottom-24 -right-24 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl animate-liquid-2" />
 
       <div className="relative z-10 w-full max-w-md rounded-3xl bg-white/95 backdrop-blur-xl p-7 shadow-2xl border border-white/40 space-y-5">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Student App
-          </Link>
-          <span className="rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-[11px] font-bold">
-            Restricted Portal
-          </span>
-        </div>
-
         <div className="text-center space-y-1.5">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl lean-blue-gradient text-white shadow-lg">
             <ShieldCheck className="h-7 w-7" />
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900">AyuEdu Super Admin</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">AyuEdu Administration</h1>
           <p className="text-xs text-slate-500">
-            Full control over PYQs, Test Series payments, Users, Community & App CMS
+            Authorized personnel sign-in
           </p>
         </div>
 
@@ -80,7 +66,7 @@ export function AdminLogin({ onSuccess }: { onSuccess: (user: SafeUser) => void 
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@ayuedu.com"
+                placeholder="Enter administrator email"
                 className="w-full rounded-xl border border-blue-100 bg-white pl-10 pr-3 py-2.5 text-sm outline-none focus:border-blue-500"
               />
             </div>
@@ -95,7 +81,7 @@ export function AdminLogin({ onSuccess }: { onSuccess: (user: SafeUser) => void 
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Enter password"
                 className="w-full rounded-xl border border-blue-100 bg-white pl-10 pr-3 py-2.5 text-sm outline-none focus:border-blue-500"
               />
             </div>
@@ -106,27 +92,10 @@ export function AdminLogin({ onSuccess }: { onSuccess: (user: SafeUser) => void 
             disabled={loading}
             className="w-full lean-blue-gradient text-white font-bold py-3 rounded-2xl shadow-lg flex items-center justify-center gap-2 cursor-pointer"
           >
-            {loading ? "Verifying..." : "Sign In to Super Admin"}
+            {loading ? "Verifying..." : "Sign In"}
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
-
-        <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3 flex items-center justify-between gap-2">
-          <div className="text-[11px] text-slate-600">
-            <span className="font-bold text-blue-800 block">Seeded Admin Credentials</span>
-            admin@ayuedu.com / Admin@123
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setEmail("admin@ayuedu.com");
-              setPassword("Admin@123");
-            }}
-            className="rounded-xl bg-white border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer"
-          >
-            Auto-fill
-          </button>
-        </div>
       </div>
     </div>
   );

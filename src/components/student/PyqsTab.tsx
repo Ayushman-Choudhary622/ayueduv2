@@ -352,18 +352,40 @@ export function PyqsTab({
   }
 
   // 1. Subjects Grid View (PYQs Home)
+  const totalPyqCount = questions.length;
+  const totalSolvedCount = Object.values(progressMap).reduce(
+    (sum, p) => sum + p.solvedIds.length,
+    0
+  );
+  const overallPct =
+    totalPyqCount > 0 ? Math.min(100, Math.round((totalSolvedCount / totalPyqCount) * 100)) : 0;
+
   return (
     <div className="space-y-4 pb-6">
-      <div className="lean-blue-gradient rounded-3xl p-5 text-white shadow-xl shadow-blue-700/20 relative overflow-hidden">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/15 blur-2xl" />
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold mb-2">
-          <Sparkles className="h-3.5 w-3.5 text-sky-200" />
-          2019–Present Board PYQs
+      <div className="lean-blue-gradient rounded-3xl p-5 text-white shadow-xl shadow-blue-700/25 relative overflow-hidden">
+        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-300/25 blur-2xl" />
+        <div className="pointer-events-none absolute -left-8 -bottom-12 h-32 w-32 rounded-full bg-indigo-400/20 blur-2xl" />
+
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-xs">
+              <Sparkles className="h-3.5 w-3.5 text-sky-200" />
+              2019–Present Board PYQs
+            </div>
+            <h2 className="text-lg font-extrabold leading-snug">Class 10 Subject Vault</h2>
+            <p className="text-xs text-sky-100/90 max-w-[230px]">
+              Pick a subject to resume right from where you left off.
+            </p>
+          </div>
+
+          {/* Circular Readiness Pill */}
+          <div className="shrink-0 flex flex-col items-center justify-center h-20 w-20 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 shadow-inner">
+            <span className="text-xl font-extrabold">{overallPct}%</span>
+            <span className="text-[10px] font-semibold text-sky-100">
+              {totalSolvedCount}/{totalPyqCount} Done
+            </span>
+          </div>
         </div>
-        <h2 className="text-lg font-extrabold leading-snug">Class 10 Subject Vault</h2>
-        <p className="text-xs text-sky-100/90 mt-1">
-          Pick a subject to solve chapter-wise Previous Year Questions. Your exact spot is saved automatically!
-        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -381,12 +403,18 @@ export function PyqsTab({
               key={sub.id}
               type="button"
               onClick={() => onSelectSubject(sub.id, sub.name)}
-              className="glass-card rounded-3xl p-4 text-left hover:border-blue-300 active:scale-[0.98] transition-all flex flex-col justify-between gap-3 cursor-pointer"
+              className="group glass-card rounded-3xl p-4 text-left hover:border-blue-300 hover:-translate-y-0.5 active:scale-[0.98] transition-all flex flex-col justify-between gap-3 cursor-pointer relative overflow-hidden"
             >
+              <div
+                className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-15 blur-xl transition-opacity group-hover:opacity-25"
+                style={{ backgroundColor: sub.accentColor || "#2563eb" }}
+              />
               <div>
                 <div
-                  className="flex h-11 w-11 items-center justify-center rounded-2xl shadow-md mb-3"
-                  style={{ backgroundColor: sub.accentColor || "#2563eb" }}
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl shadow-lg mb-3"
+                  style={{
+                    background: `linear-gradient(135deg, ${sub.accentColor || "#2563eb"}, #0ea5e9)`,
+                  }}
                 >
                   <SubjectIcon subject={sub} />
                 </div>
@@ -398,12 +426,12 @@ export function PyqsTab({
 
               <div className="space-y-1">
                 <div className="flex justify-between text-[10px] font-bold text-blue-700">
-                  <span>Progress</span>
+                  <span>Mastery</span>
                   <span>{pct}%</span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-blue-100 overflow-hidden">
                   <div
-                    className="h-full lean-blue-gradient rounded-full"
+                    className="h-full lean-blue-gradient rounded-full transition-all duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

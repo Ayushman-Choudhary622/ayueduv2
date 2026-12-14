@@ -28,8 +28,6 @@ function buildSmartFallbackAnswer(prompt: string, hasImage: boolean, contextSubj
       "1. **Identify Given Data:** Write down all numerical values, conditions, or diagram labels cleanly with SI units.",
       "2. **Recall Core Formula / Concept:** Select the exact NCERT Class 10 theorem or equation applicable here.",
       "3. **Step-wise Substitution & Marking Scheme:** Show intermediate steps clearly so you secure full step-marking even in 3-mark and 5-mark questions.",
-      "",
-      "> *Note:* Live Gemini / Groq Vision API key (`GEMINI_API_KEY` or `GROQ_API_KEY`) is not configured in `.env.local` yet — once added, vAyu AI will transcribe and solve the exact pixels of your uploaded photo automatically.",
     ].join("\n");
   }
 
@@ -75,8 +73,6 @@ function buildSmartFallbackAnswer(prompt: string, hasImage: boolean, contextSubj
     "1. **Core Concept:** Break the problem down to the exact NCERT chapter definition or theorem.",
     "2. **Board Answer Structure:** For 2–3 mark questions, write **2–3 crisp bullet points** with underlined keywords, a balanced chemical equation / formula, or a neat labelled diagram.",
     "3. **Exam Tip:** Verify units and significant figures before boxing your final answer.",
-    "",
-    "> *Tip:* Add `GEMINI_API_KEY` (Google AI Studio free tier) or `GROQ_API_KEY` in `.env.local` for full real-time AI responses.",
   ].join("\n");
 }
 

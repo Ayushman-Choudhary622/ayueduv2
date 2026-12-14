@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   ArrowLeft,
   Bell,
@@ -9,7 +8,6 @@ import {
   ClipboardCheck,
   Menu,
   MessageCircleQuestion,
-  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
@@ -297,7 +295,7 @@ export function StudentApp() {
       )}
 
       {user && (
-        <div className="relative min-h-screen bg-gradient-to-br from-sky-50 via-blue-50/70 to-indigo-100/80 pb-20">
+        <div className="relative min-h-screen mesh-bg pb-22">
           {/* Liquid flow ambient backgrounds */}
           <div className="pointer-events-none fixed -top-24 -left-24 h-80 w-80 rounded-full bg-sky-300/30 blur-3xl animate-liquid-1" />
           <div className="pointer-events-none fixed top-1/2 -right-24 h-80 w-80 rounded-full bg-blue-400/20 blur-3xl animate-liquid-2" />
@@ -340,23 +338,13 @@ export function StudentApp() {
                 </div>
               )}
 
-              {/* Right: Admin quick link (if admin) + Notification Bell */}
+              {/* Right: Notification Bell */}
               <div className="flex items-center gap-1.5 shrink-0">
-                {user.role === "admin" && (
-                  <Link
-                    href="/admin"
-                    title="Open Super Admin Panel"
-                    className="flex h-10 px-2.5 items-center gap-1 rounded-2xl lean-blue-gradient text-white text-[11px] font-bold shadow-sm"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Admin
-                  </Link>
-                )}
                 <button
                   type="button"
                   aria-label="Notifications"
                   onClick={() => setNotifOpen(true)}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white/80 border border-blue-100 text-slate-700 hover:bg-blue-50 cursor-pointer"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white/85 border border-blue-100 text-slate-700 hover:bg-blue-50 cursor-pointer shadow-xs"
                 >
                   <Bell className="h-5 w-5" />
                   {unreadNotifications > 0 && (
