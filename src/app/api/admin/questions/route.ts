@@ -18,13 +18,63 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    // 0. Bulk Delete / Duplicate Question
+    // 0. Bulk Delete / Clear / Move / Duplicate Actions
     if (body.kind === "bulk_delete" && Array.isArray(body.ids)) {
       const idSet = new Set((body.ids as unknown[]).map((x) => String(x)));
       await updateDb((draft) => {
         draft.questions = draft.questions.filter((q) => !idSet.has(q.id));
       });
       return NextResponse.json({ ok: true, deleted: idSet.size });
+    }
+
+    if (body.kind === "delete_filtered_questions") {
+      const subjectId = body.subjectId ? String(body.subjectId) : null;
+      const chapterId = body.chapterId ? String(body.chapterId) : null;
+      const typeFilter = body.type ? String(body.type) : null;
+      const deleted = await updateDb((draft) => {
+        const before = draft.questions.length;
+        draft.questions = draft.questions.filter((q) => {
+          if (q.source === "test_series") return true; // keep test series papers safe
+          if (subjectId && subjectId !== "ALL" && q.subjectId !== subjectId) return true;
+          if (chapterId && chapterId !== "ALL" && q.chapterId !== chapterId) return true;
+          if (typeFilter && typeFilter !== "ALL" && q.type !== typeFilter) return true;
+          return false; // matches filter -> delete
+        });
+        return before - draft.questions.length;
+      });
+      return NextResponse.json({ ok: true, deleted });
+    }
+
+    if (body.kind === "bulk_move_questions" && Array.isArray(body.ids) && body.subjectId && body.chapterId) {
+      const idSet = new Set((body.ids as unknown[]).map((x) => String(x)));
+      await updateDb((draft) => {
+        for (const q of draft.questions) {
+          if (idSet.has(q.id)) {
+            q.subjectId = String(body.subjectId);
+            q.chapterId = String(body.chapterId);
+          }
+        }
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.kind === "bulk_delete_chapters" && Array.isArray(body.ids)) {
+      const idSet = new Set((body.ids as unknown[]).map((x) => String(x)));
+      await updateDb((draft) => {
+        draft.chapters = draft.chapters.filter((c) => !idSet.has(c.id));
+        draft.questions = draft.questions.filter((q) => !idSet.has(q.chapterId));
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.kind === "bulk_delete_subjects" && Array.isArray(body.ids)) {
+      const idSet = new Set((body.ids as unknown[]).map((x) => String(x)));
+      await updateDb((draft) => {
+        draft.subjects = draft.subjects.filter((s) => !idSet.has(s.id));
+        draft.chapters = draft.chapters.filter((c) => !idSet.has(c.subjectId));
+        draft.questions = draft.questions.filter((q) => !idSet.has(q.subjectId));
+      });
+      return NextResponse.json({ ok: true });
     }
 
     if (body.kind === "duplicate_question" && body.id) {

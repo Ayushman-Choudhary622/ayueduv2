@@ -95,8 +95,13 @@ export function AdminContentTab({
   const [qExplain, setQExplain] = useState("");
   const [savingQ, setSavingQ] = useState(false);
   const [filterSub, setFilterSub] = useState("ALL");
+  const [filterCh, setFilterCh] = useState("ALL");
+  const [filterType, setFilterType] = useState<"ALL" | "MCQ" | "Subjective">("ALL");
   const [qSearch, setQSearch] = useState("");
   const [selectedQIds, setSelectedQIds] = useState<string[]>([]);
+  const [selectedSubIds, setSelectedSubIds] = useState<string[]>([]);
+  const [selectedChIds, setSelectedChIds] = useState<string[]>([]);
+  const [chManagerSubFilter, setChManagerSubFilter] = useState("ALL");
 
   function downloadSampleCsv() {
     const csv = Papa.unparse(SAMPLE_ROWS);
@@ -289,9 +294,18 @@ export function AdminContentTab({
   }
 
   const subChapters = chapters.filter((c) => c.subjectId === qSubId);
+  const filterChapters = chapters.filter((c) =>
+    filterSub === "ALL" ? true : c.subjectId === filterSub
+  );
+  const visibleChaptersInManager = chapters.filter((c) =>
+    chManagerSubFilter === "ALL" ? true : c.subjectId === chManagerSubFilter
+  );
+
   const visibleQuestions = questions
     .filter((q) => q.source !== "test_series")
     .filter((q) => (filterSub === "ALL" ? true : q.subjectId === filterSub))
+    .filter((q) => (filterCh === "ALL" ? true : q.chapterId === filterCh))
+    .filter((q) => (filterType === "ALL" ? true : q.type === filterType))
     .filter((q) =>
       qSearch.trim()
         ? q.questionText.toLowerCase().includes(qSearch.trim().toLowerCase()) ||
@@ -308,6 +322,63 @@ export function AdminContentTab({
       body: JSON.stringify({ kind: "bulk_delete", ids: selectedQIds }),
     });
     setSelectedQIds([]);
+    await onRefresh();
+  }
+
+  async function handleDeleteFilteredQuestions(scopeLabel: string, subjectId?: string, chapterId?: string) {
+    if (!window.confirm(`Permanently delete ALL PYQs in "${scopeLabel}"? This cannot be undone.`)) {
+      return;
+    }
+    await fetch("/api/admin/questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "delete_filtered_questions",
+        subjectId: subjectId ?? filterSub,
+        chapterId: chapterId ?? filterCh,
+        type: filterType,
+      }),
+    });
+    setSelectedQIds([]);
+    await onRefresh();
+  }
+
+  async function handleBulkDeleteSubjects() {
+    if (selectedSubIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedSubIds.length} selected subject(s) AND all their chapters & questions?`)) {
+      return;
+    }
+    await fetch("/api/admin/questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "bulk_delete_subjects", ids: selectedSubIds }),
+    });
+    setSelectedSubIds([]);
+    await onRefresh();
+  }
+
+  async function handleBulkDeleteChapters() {
+    if (selectedChIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedChIds.length} selected chapter(s) AND all their questions?`)) {
+      return;
+    }
+    await fetch("/api/admin/questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "bulk_delete_chapters", ids: selectedChIds }),
+    });
+    setSelectedChIds([]);
+    await onRefresh();
+  }
+
+  async function handleRenameSubject(sub: Subject) {
+    const next = window.prompt("Rename subject:", sub.name);
+    if (!next || !next.trim()) return;
+    await fetch("/api/admin/questions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "subject", id: sub.id, name: next.trim() }),
+    });
     await onRefresh();
   }
 
@@ -455,10 +526,21 @@ export function AdminContentTab({
       {/* 2. Subjects & Chapters Manager */}
       <div className="grid md:grid-cols-2 gap-4">
         <div className="glass-card rounded-3xl p-5 space-y-3">
-          <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-            <FolderPlus className="h-4 w-4 text-blue-600" />
-            Subjects & Custom Subject Icons
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+              <FolderPlus className="h-4 w-4 text-blue-600" />
+              Subjects ({subjects.length})
+            </h3>
+            {selectedSubIds.length > 0 && (
+              <button
+                type="button"
+                onClick={handleBulkDeleteSubjects}
+                className="rounded-xl bg-rose-600 text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+              >
+                Delete Selected ({selectedSubIds.length})
+              </button>
+            )}
+          </div>
           <form onSubmit={handleAddSubject} className="flex gap-2">
             <input
               type="text"
@@ -475,43 +557,106 @@ export function AdminContentTab({
             </button>
           </form>
           <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-            {subjects.map((sub) => (
-              <div
-                key={sub.id}
-                className="flex items-center justify-between rounded-xl bg-white border border-slate-100 px-3 py-2 text-xs"
-              >
-                <div className="flex items-center gap-2">
-                  {sub.iconUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={sub.iconUrl} alt={sub.name} className="h-6 w-6 rounded-md object-cover" />
-                  )}
-                  <span className="font-bold text-slate-800">{sub.name}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer">
-                    Icon
+            {subjects.map((sub) => {
+              const subQCount = questions.filter((q) => q.subjectId === sub.id && q.source !== "test_series").length;
+              return (
+                <div
+                  key={sub.id}
+                  className="flex items-center justify-between rounded-xl bg-white border border-slate-100 px-3 py-2 text-xs gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
                     <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleSubjectIconUpload(sub.id, e)}
+                      type="checkbox"
+                      checked={selectedSubIds.includes(sub.id)}
+                      onChange={() =>
+                        setSelectedSubIds((p) =>
+                          p.includes(sub.id) ? p.filter((x) => x !== sub.id) : [...p, sub.id]
+                        )
+                      }
                     />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete("subject", sub.id)}
-                    className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                    {sub.iconUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={sub.iconUrl} alt={sub.name} className="h-6 w-6 rounded-md object-cover" />
+                    )}
+                    <span className="font-bold text-slate-800 truncate">{sub.name}</span>
+                    <span className="text-[10px] text-slate-400">({subQCount} Qs)</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {subQCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFilteredQuestions(sub.name, sub.id, "ALL")}
+                        className="text-[10px] font-bold text-amber-700 hover:underline cursor-pointer"
+                        title="Delete all questions in this subject"
+                      >
+                        Clear Qs
+                      </button>
+                    )}
+                    <label className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer">
+                      Icon
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleSubjectIconUpload(sub.id, e)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleRenameSubject(sub)}
+                      className="text-slate-400 hover:text-blue-600 cursor-pointer"
+                      title="Rename Subject"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`Delete subject "${sub.name}" and all its chapters & questions?`)) {
+                          handleDelete("subject", sub.id);
+                        }
+                      }}
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      title="Delete Subject"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
         <div className="glass-card rounded-3xl p-5 space-y-3">
-          <h3 className="text-sm font-extrabold text-slate-900">Chapters Manager</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-slate-900">
+              Chapters ({visibleChaptersInManager.length})
+            </h3>
+            <div className="flex items-center gap-2">
+              <select
+                value={chManagerSubFilter}
+                onChange={(e) => setChManagerSubFilter(e.target.value)}
+                className="rounded-xl border border-blue-100 bg-white px-2.5 py-1 text-[11px] font-semibold"
+              >
+                <option value="ALL">All Subjects</option>
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              {selectedChIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleBulkDeleteChapters}
+                  className="rounded-xl bg-rose-600 text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                >
+                  Delete ({selectedChIds.length})
+                </button>
+              )}
+            </div>
+          </div>
           <form onSubmit={handleAddChapter} className="flex flex-col sm:flex-row gap-2">
             <select
               value={newChSubId}
@@ -539,18 +684,41 @@ export function AdminContentTab({
             </button>
           </form>
           <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-            {chapters.map((ch) => {
+            {visibleChaptersInManager.map((ch) => {
               const sName = subjects.find((s) => s.id === ch.subjectId)?.name || "";
+              const chQCount = questions.filter((q) => q.chapterId === ch.id && q.source !== "test_series").length;
               return (
                 <div
                   key={ch.id}
-                  className="flex items-center justify-between rounded-xl bg-white border border-slate-100 px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-xl bg-white border border-slate-100 px-3 py-2 text-xs gap-2"
                 >
-                  <div className="truncate">
-                    <span className="font-bold text-blue-700 mr-1.5">[{sName}]</span>
-                    <span className="text-slate-800">{ch.name}</span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={selectedChIds.includes(ch.id)}
+                      onChange={() =>
+                        setSelectedChIds((p) =>
+                          p.includes(ch.id) ? p.filter((x) => x !== ch.id) : [...p, ch.id]
+                        )
+                      }
+                    />
+                    <div className="truncate">
+                      <span className="font-bold text-blue-700 mr-1.5">[{sName}]</span>
+                      <span className="text-slate-800">{ch.name}</span>
+                      <span className="ml-1 text-[10px] text-slate-400">({chQCount} Qs)</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
+                    {chQCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFilteredQuestions(`${sName} • ${ch.name}`, ch.subjectId, ch.id)}
+                        className="text-[10px] font-bold text-amber-700 hover:underline cursor-pointer"
+                        title="Delete all questions in this chapter"
+                      >
+                        Clear Qs
+                      </button>
+                    )}
                     <button
                       type="button"
                       title="Rename chapter"
@@ -561,8 +729,13 @@ export function AdminContentTab({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete("chapter", ch.id)}
+                      onClick={() => {
+                        if (window.confirm(`Delete chapter "${ch.name}" and all its questions?`)) {
+                          handleDelete("chapter", ch.id);
+                        }
+                      }}
                       className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      title="Delete Chapter"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -756,9 +929,19 @@ export function AdminContentTab({
       {/* 4. Question Bank Table */}
       <div className="glass-card rounded-3xl p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-extrabold text-slate-900">
-            All Questions ({visibleQuestions.length})
-          </h3>
+          <div className="flex items-center gap-2.5">
+            <input
+              type="checkbox"
+              checked={visibleQuestions.length > 0 && selectedQIds.length === visibleQuestions.length}
+              onChange={(e) =>
+                setSelectedQIds(e.target.checked ? visibleQuestions.map((q) => q.id) : [])
+              }
+              title="Select all visible questions"
+            />
+            <h3 className="text-sm font-extrabold text-slate-900">
+              All Questions ({visibleQuestions.length})
+            </h3>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
@@ -772,8 +955,12 @@ export function AdminContentTab({
             </div>
             <select
               value={filterSub}
-              onChange={(e) => setFilterSub(e.target.value)}
-              className="rounded-xl border border-blue-100 bg-white px-3 py-1.5 text-xs font-semibold"
+              onChange={(e) => {
+                setFilterSub(e.target.value);
+                setFilterCh("ALL");
+                setSelectedQIds([]);
+              }}
+              className="rounded-xl border border-blue-100 bg-white px-2.5 py-1.5 text-xs font-semibold"
             >
               <option value="ALL">All Subjects</option>
               {subjects.map((s) => (
@@ -781,6 +968,30 @@ export function AdminContentTab({
                   {s.name}
                 </option>
               ))}
+            </select>
+            <select
+              value={filterCh}
+              onChange={(e) => {
+                setFilterCh(e.target.value);
+                setSelectedQIds([]);
+              }}
+              className="rounded-xl border border-blue-100 bg-white px-2.5 py-1.5 text-xs font-semibold max-w-[160px]"
+            >
+              <option value="ALL">All Chapters</option>
+              {filterChapters.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value as "ALL" | "MCQ" | "Subjective")}
+              className="rounded-xl border border-blue-100 bg-white px-2.5 py-1.5 text-xs font-semibold"
+            >
+              <option value="ALL">All Types</option>
+              <option value="MCQ">MCQ</option>
+              <option value="Subjective">Subjective</option>
             </select>
             <button
               type="button"
@@ -797,7 +1008,21 @@ export function AdminContentTab({
                 className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Delete ({selectedQIds.length})
+                Delete Selected ({selectedQIds.length})
+              </button>
+            )}
+            {visibleQuestions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const subName = subjects.find((s) => s.id === filterSub)?.name || "All Subjects";
+                  const chName = chapters.find((c) => c.id === filterCh)?.name;
+                  handleDeleteFilteredQuestions(chName ? `${subName} • ${chName}` : subName);
+                }}
+                className="inline-flex items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete All Shown ({visibleQuestions.length})
               </button>
             )}
           </div>
