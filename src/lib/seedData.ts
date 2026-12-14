@@ -802,7 +802,7 @@ export function createInitialSeedData(): DatabaseSchema {
       routinePlannerTitle: "Smart Routine Planner",
       routinePlannerText:
         "Personalized daily study blocks based on your Improvement Book weak chapters and Class 10 board exam countdown are launching soon!",
-      announcementBanner: "Welcome to AyuEdu! Solve 2019–2024 Board PYQs & try vAyu AI for instant step-by-step doubts.",
+      announcementBanner: "Welcome to AyuEdu! Solve 2019–2026 Board PYQs & try vAyu AI for instant step-by-step doubts.",
       updatedAt: now,
     },
     subjects,

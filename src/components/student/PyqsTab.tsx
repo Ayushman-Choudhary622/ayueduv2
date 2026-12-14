@@ -195,7 +195,7 @@ export function PyqsTab({
                 </button>
               ))}
             </div>
-            <span className="text-[11px] text-slate-500 font-medium">2019–Present</span>
+            <span className="text-[11px] text-slate-500 font-medium">2019–2026</span>
           </div>
         </div>
 
@@ -370,7 +370,7 @@ export function PyqsTab({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-xs">
               <Sparkles className="h-3.5 w-3.5 text-sky-200" />
-              2019–Present Board PYQs
+              2019–2026 Board PYQs
             </div>
             <h2 className="text-lg font-extrabold leading-snug">Class 10 Subject Vault</h2>
             <p className="text-xs text-sky-100/90 max-w-[230px]">
