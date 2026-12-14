@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 import Papa from "papaparse";
 import {
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   Edit3,
@@ -11,12 +13,14 @@ import {
   FolderPlus,
   ImagePlus,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
 } from "lucide-react";
 import type { Chapter, DifficultyLevel, Question, QuestionType, Subject } from "@/types";
 import { compressImageToUnder200KB } from "@/lib/imageCompression";
+import { InlineRichText } from "@/components/MarkdownLite";
 
 const SAMPLE_ROWS = [
   {
@@ -57,11 +61,15 @@ export function AdminContentTab({
   subjects,
   chapters,
   questions,
+  questionCountsBySubject,
+  questionCountsByChapter,
   onRefresh,
 }: {
   subjects: Subject[];
   chapters: Chapter[];
   questions: Question[];
+  questionCountsBySubject?: Record<string, number>;
+  questionCountsByChapter?: Record<string, number>;
   onRefresh: () => Promise<void>;
 }) {
   // Bulk Import State
@@ -102,6 +110,46 @@ export function AdminContentTab({
   const [selectedSubIds, setSelectedSubIds] = useState<string[]>([]);
   const [selectedChIds, setSelectedChIds] = useState<string[]>([]);
   const [chManagerSubFilter, setChManagerSubFilter] = useState("ALL");
+
+  // Server-paginated question bank state
+  const [pagedQuestions, setPagedQuestions] = useState<Question[]>(questions);
+  const [totalFiltered, setTotalFiltered] = useState<number>(questions.length);
+  const [allFilteredIds, setAllFilteredIds] = useState<string[]>([]);
+  const [page, setPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [loadingList, setLoadingList] = useState<boolean>(false);
+  const [syncingBuiltin, setSyncingBuiltin] = useState<boolean>(false);
+
+  const fetchPagedQuestions = useCallback(async () => {
+    setLoadingList(true);
+    try {
+      const params = new URLSearchParams({
+        subjectId: filterSub,
+        chapterId: filterCh,
+        type: filterType,
+        search: qSearch.trim(),
+        page: String(page),
+        limit: "50",
+      });
+      const res = await fetch(`/api/admin/questions?${params.toString()}`);
+      if (res.ok) {
+        const json = await res.json();
+        setPagedQuestions(json.questions || []);
+        setTotalFiltered(Number(json.total || 0));
+        setTotalPages(Number(json.totalPages || 1));
+        setAllFilteredIds(Array.isArray(json.filteredIds) ? json.filteredIds : []);
+      }
+    } finally {
+      setLoadingList(false);
+    }
+  }, [filterSub, filterCh, filterType, qSearch, page]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      fetchPagedQuestions();
+    }, 180);
+    return () => clearTimeout(t);
+  }, [fetchPagedQuestions, questions]);
 
   function downloadSampleCsv() {
     const csv = Papa.unparse(SAMPLE_ROWS);
@@ -151,26 +199,65 @@ export function AdminContentTab({
     if (parsedRows.length === 0) return;
     setImporting(true);
     try {
+      let totalImported = 0;
+      const chunkSize = 500;
+      for (let i = 0; i < parsedRows.length; i += chunkSize) {
+        const chunk = parsedRows.slice(i, i + chunkSize);
+        setImportStatus(`Importing batch ${Math.floor(i / chunkSize) + 1} (${Math.min(i + chunkSize, parsedRows.length)}/${parsedRows.length})...`);
+        const res = await fetch("/api/admin/questions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "bulk_import",
+            targetSource,
+            paperNumber,
+            rows: chunk,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setImportStatus(json.error || "Import failed.");
+          return;
+        }
+        totalImported += Number(json.importedCount || 0);
+      }
+      setImportStatus(`Successfully imported ${totalImported} questions!`);
+      setParsedRows([]);
+      await onRefresh();
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function handleReplaceBuiltinPyqs() {
+    if (
+      !window.confirm(
+        "Replace ALL existing PYQ subjects, chapters, and PYQ questions with the built-in 8,538-question bank? (Test Series papers, student accounts, and doubts are preserved.)"
+      )
+    ) {
+      return;
+    }
+    setSyncingBuiltin(true);
+    try {
       const res = await fetch("/api/admin/questions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "bulk_import",
-          targetSource,
-          paperNumber,
-          rows: parsedRows,
-        }),
+        body: JSON.stringify({ kind: "replace_all_pyqs_from_seed" }),
       });
       const json = await res.json();
       if (res.ok) {
-        setImportStatus(`Successfully imported ${json.importedCount} questions!`);
-        setParsedRows([]);
+        setImportStatus(
+          `Replaced PYQ bank cleanly: ${json.subjects} subjects, ${json.chapters} chapters, ${json.pyqs} PYQs.`
+        );
+        setFilterSub("ALL");
+        setFilterCh("ALL");
+        setPage(1);
         await onRefresh();
       } else {
-        setImportStatus(json.error || "Import failed.");
+        setImportStatus(json.error || "Sync failed.");
       }
     } finally {
-      setImporting(false);
+      setSyncingBuiltin(false);
     }
   }
 
@@ -301,17 +388,7 @@ export function AdminContentTab({
     chManagerSubFilter === "ALL" ? true : c.subjectId === chManagerSubFilter
   );
 
-  const visibleQuestions = questions
-    .filter((q) => q.source !== "test_series")
-    .filter((q) => (filterSub === "ALL" ? true : q.subjectId === filterSub))
-    .filter((q) => (filterCh === "ALL" ? true : q.chapterId === filterCh))
-    .filter((q) => (filterType === "ALL" ? true : q.type === filterType))
-    .filter((q) =>
-      qSearch.trim()
-        ? q.questionText.toLowerCase().includes(qSearch.trim().toLowerCase()) ||
-          String(q.year).includes(qSearch.trim())
-        : true
-    );
+  const visibleQuestions = pagedQuestions;
 
   async function handleBulkDeleteQuestions() {
     if (selectedQIds.length === 0) return;
@@ -402,11 +479,31 @@ export function AdminContentTab({
     await onRefresh();
   }
 
-  function exportVisibleQuestionsExcel() {
-    const rows = visibleQuestions.map((q) => ({
+  async function exportVisibleQuestionsExcel() {
+    const allToExport: Question[] = [];
+    let p = 1;
+    let maxP = 1;
+    do {
+      const params = new URLSearchParams({
+        subjectId: filterSub,
+        chapterId: filterCh,
+        type: filterType,
+        search: qSearch.trim(),
+        page: String(p),
+        limit: "2000",
+      });
+      const res = await fetch(`/api/admin/questions?${params.toString()}`);
+      if (!res.ok) break;
+      const json = await res.json();
+      allToExport.push(...(json.questions || []));
+      maxP = Number(json.totalPages || 1);
+      p += 1;
+    } while (p <= maxP);
+
+    const rows = allToExport.map((q) => ({
       subject: subjects.find((s) => s.id === q.subjectId)?.name || "",
       chapter: chapters.find((c) => c.id === q.chapterId)?.name || "",
-      year: q.year,
+      year: q.yearLabel || q.year,
       type: q.type,
       difficulty: q.difficulty,
       marks: q.marks,
@@ -440,6 +537,15 @@ export function AdminContentTab({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={syncingBuiltin}
+              onClick={handleReplaceBuiltinPyqs}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncingBuiltin ? "animate-spin" : ""}`} />
+              {syncingBuiltin ? "Syncing..." : "Sync Built-in 8,538 PYQs"}
+            </button>
             <button
               type="button"
               onClick={downloadSampleCsv}
@@ -558,7 +664,9 @@ export function AdminContentTab({
           </form>
           <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
             {subjects.map((sub) => {
-              const subQCount = questions.filter((q) => q.subjectId === sub.id && q.source !== "test_series").length;
+              const subQCount =
+                questionCountsBySubject?.[sub.id] ??
+                questions.filter((q) => q.subjectId === sub.id && q.source !== "test_series").length;
               return (
                 <div
                   key={sub.id}
@@ -686,7 +794,9 @@ export function AdminContentTab({
           <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
             {visibleChaptersInManager.map((ch) => {
               const sName = subjects.find((s) => s.id === ch.subjectId)?.name || "";
-              const chQCount = questions.filter((q) => q.chapterId === ch.id && q.source !== "test_series").length;
+              const chQCount =
+                questionCountsByChapter?.[ch.id] ??
+                questions.filter((q) => q.chapterId === ch.id && q.source !== "test_series").length;
               return (
                 <div
                   key={ch.id}
@@ -823,6 +933,8 @@ export function AdminContentTab({
             />
             <input
               type="number"
+              step="0.5"
+              min="0.5"
               value={qMarks}
               onChange={(e) => setQMarks(Number(e.target.value))}
               className="w-1/2 rounded-xl border border-blue-100 bg-white px-2 py-2 text-xs"
@@ -932,14 +1044,23 @@ export function AdminContentTab({
           <div className="flex items-center gap-2.5">
             <input
               type="checkbox"
-              checked={visibleQuestions.length > 0 && selectedQIds.length === visibleQuestions.length}
-              onChange={(e) =>
-                setSelectedQIds(e.target.checked ? visibleQuestions.map((q) => q.id) : [])
+              checked={
+                visibleQuestions.length > 0 &&
+                visibleQuestions.every((q) => selectedQIds.includes(q.id))
               }
-              title="Select all visible questions"
+              onChange={(e) =>
+                setSelectedQIds(
+                  e.target.checked
+                    ? allFilteredIds.length > 0
+                      ? allFilteredIds
+                      : visibleQuestions.map((q) => q.id)
+                    : []
+                )
+              }
+              title="Select all matching questions"
             />
             <h3 className="text-sm font-extrabold text-slate-900">
-              All Questions ({visibleQuestions.length})
+              All Questions ({totalFiltered})
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -948,7 +1069,10 @@ export function AdminContentTab({
               <input
                 type="text"
                 value={qSearch}
-                onChange={(e) => setQSearch(e.target.value)}
+                onChange={(e) => {
+                  setQSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search question or year..."
                 className="rounded-xl border border-blue-100 bg-white pl-8 pr-2.5 py-1.5 text-xs outline-none"
               />
@@ -958,6 +1082,7 @@ export function AdminContentTab({
               onChange={(e) => {
                 setFilterSub(e.target.value);
                 setFilterCh("ALL");
+                setPage(1);
                 setSelectedQIds([]);
               }}
               className="rounded-xl border border-blue-100 bg-white px-2.5 py-1.5 text-xs font-semibold"
@@ -973,6 +1098,7 @@ export function AdminContentTab({
               value={filterCh}
               onChange={(e) => {
                 setFilterCh(e.target.value);
+                setPage(1);
                 setSelectedQIds([]);
               }}
               className="rounded-xl border border-blue-100 bg-white px-2.5 py-1.5 text-xs font-semibold max-w-[160px]"
@@ -986,7 +1112,10 @@ export function AdminContentTab({
             </select>
             <select
               value={filterType}
-              onChange={(e) => setFilterType(e.target.value as "ALL" | "MCQ" | "Subjective")}
+              onChange={(e) => {
+                setFilterType(e.target.value as "ALL" | "MCQ" | "Subjective");
+                setPage(1);
+              }}
               className="rounded-xl border border-blue-100 bg-white px-2.5 py-1.5 text-xs font-semibold"
             >
               <option value="ALL">All Types</option>
@@ -1011,7 +1140,7 @@ export function AdminContentTab({
                 Delete Selected ({selectedQIds.length})
               </button>
             )}
-            {visibleQuestions.length > 0 && (
+            {totalFiltered > 0 && (
               <button
                 type="button"
                 onClick={() => {
@@ -1022,7 +1151,7 @@ export function AdminContentTab({
                 className="inline-flex items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Delete All Shown ({visibleQuestions.length})
+                Delete All Shown ({totalFiltered})
               </button>
             )}
           </div>
@@ -1053,13 +1182,15 @@ export function AdminContentTab({
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                       <span className="rounded bg-blue-100 text-blue-800 px-2 py-0.5">{subName}</span>
                       <span className="rounded bg-slate-100 text-slate-700 px-2 py-0.5">{chName}</span>
-                      <span className="rounded bg-sky-100 text-sky-800 px-2 py-0.5">{q.year}</span>
+                      <span className="rounded bg-sky-100 text-sky-800 px-2 py-0.5">
+                        {q.yearLabel || q.year}
+                      </span>
                       <span className="rounded bg-indigo-50 text-indigo-700 px-2 py-0.5">
                         {q.type} • {q.difficulty} • {q.marks}m
                       </span>
                     </div>
                     <p className="text-xs font-semibold text-slate-800 line-clamp-2">
-                      {q.questionText}
+                      <InlineRichText text={q.questionText} />
                     </p>
                   </div>
                 </div>
@@ -1092,6 +1223,35 @@ export function AdminContentTab({
               </div>
             );
           })}
+        </div>
+
+        {/* Pagination Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <span className="text-slate-500 font-medium">
+            {loadingList
+              ? "Loading questions..."
+              : `Page ${page} of ${totalPages} (${totalFiltered} matching)`}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={page <= 1 || loadingList}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Prev
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages || loadingList}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 disabled:opacity-40 cursor-pointer"
+            >
+              Next
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

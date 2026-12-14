@@ -62,6 +62,7 @@ export interface Question {
   subjectName?: string;
   chapterName?: string;
   year: number;
+  yearLabel?: string;
   marks: number;
   type: QuestionType;
   difficulty: DifficultyLevel;
@@ -232,6 +233,15 @@ export interface AppSettings {
   maintenanceMode?: boolean;
   maintenanceMessage?: string;
   updatedAt: string;
+}
+
+export interface ChapterQuestionCounts {
+  total: number;
+  mcq: number;
+  subjective: number;
+  easy: number;
+  medium: number;
+  hard: number;
 }
 
 export interface DatabaseSchema {

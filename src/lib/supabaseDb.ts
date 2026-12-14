@@ -146,6 +146,7 @@ function mapQuestionFromRow(r: Record<string, unknown>): Question {
     subjectId: String(r.subject_id),
     chapterId: String(r.chapter_id),
     year: Number(r.year || 2026),
+    yearLabel: r.year_label ? String(r.year_label) : undefined,
     marks: Number(r.marks || 1),
     type: r.type === "Subjective" ? "Subjective" : "MCQ",
     difficulty: (r.difficulty as Question["difficulty"]) || "Medium",
@@ -169,6 +170,7 @@ function mapQuestionToRow(q: Question) {
     subject_id: q.subjectId,
     chapter_id: q.chapterId,
     year: q.year,
+    year_label: q.yearLabel ?? null,
     marks: q.marks,
     type: q.type,
     difficulty: q.difficulty,
@@ -184,6 +186,41 @@ function mapQuestionToRow(q: Question) {
     explanation: q.explanation,
     created_at: q.createdAt,
   };
+}
+
+function sanitizeLegacyQuestionRow(row: Record<string, unknown>) {
+  const copy = { ...row };
+  delete copy.year_label;
+  if (typeof copy.marks === "number" && !Number.isInteger(copy.marks)) {
+    copy.marks = Math.max(1, Math.round(copy.marks));
+  }
+  return copy;
+}
+
+async function fetchAllQuestionsFromSupabase(supabase: SupabaseClient) {
+  const allRows: Record<string, unknown>[] = [];
+  const pageSize = 1000;
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("questions")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) {
+      return { data: null, error };
+    }
+    const batch = (data || []) as Record<string, unknown>[];
+    allRows.push(...batch);
+    if (batch.length < pageSize) {
+      break;
+    }
+    from += pageSize;
+  }
+
+  return { data: allRows, error: null };
 }
 
 export async function loadFullDbFromSupabase(
@@ -212,7 +249,7 @@ export async function loadFullDbFromSupabase(
       supabase.from("app_settings").select("*").eq("id", "default").maybeSingle(),
       supabase.from("subjects").select("*"),
       supabase.from("chapters").select("*"),
-      supabase.from("questions").select("*").order("created_at", { ascending: false }),
+      fetchAllQuestionsFromSupabase(supabase),
       supabase.from("chapter_progress").select("*"),
       supabase.from("improvement_book").select("*"),
       supabase.from("test_series_form_fields").select("*"),
@@ -459,20 +496,56 @@ async function syncTableByIds<T extends { id: string }>(
     }
   }
   if (changed.length > 0) {
-    for (let i = 0; i < changed.length; i += 100) {
-      const batch = changed.slice(i, i + 100).map(mapper);
+    const batchSize = table === "questions" ? 250 : 100;
+    for (let i = 0; i < changed.length; i += batchSize) {
+      const batch = changed.slice(i, i + batchSize).map(mapper);
       const { error } = await supabase.from(table).upsert(batch);
-      if (error) throw new Error(`Upsert failed on ${table}: ${error.message}`);
+      if (error) {
+        if (
+          table === "questions" &&
+          (error.message.includes("year_label") || error.message.includes("invalid input syntax for type integer"))
+        ) {
+          const fallbackBatch = batch.map(sanitizeLegacyQuestionRow);
+          const { error: retryErr } = await supabase.from(table).upsert(fallbackBatch);
+          if (retryErr) throw new Error(`Upsert failed on ${table}: ${retryErr.message}`);
+        } else {
+          throw new Error(`Upsert failed on ${table}: ${error.message}`);
+        }
+      }
+    }
+  }
+}
+
+async function upsertInBatches(
+  supabase: SupabaseClient,
+  table: string,
+  rows: Record<string, unknown>[],
+  batchSize = 250
+) {
+  for (let i = 0; i < rows.length; i += batchSize) {
+    const batch = rows.slice(i, i + batchSize);
+    const { error } = await supabase.from(table).upsert(batch);
+    if (error) {
+      if (
+        table === "questions" &&
+        (error.message.includes("year_label") || error.message.includes("invalid input syntax for type integer"))
+      ) {
+        const fallbackBatch = batch.map(sanitizeLegacyQuestionRow);
+        const { error: retryErr } = await supabase.from(table).upsert(fallbackBatch);
+        if (retryErr) throw new Error(`Seed upsert failed on ${table}: ${retryErr.message}`);
+      } else {
+        throw new Error(`Seed upsert failed on ${table}: ${error.message}`);
+      }
     }
   }
 }
 
 export async function seedSupabaseDb(supabase: SupabaseClient, db: DatabaseSchema) {
   await supabase.from("app_settings").upsert(mapSettingsToRow(db.settings));
-  if (db.users.length) await supabase.from("profiles").upsert(db.users.map(mapProfileToRow));
-  if (db.subjects.length) await supabase.from("subjects").upsert(db.subjects.map(mapSubjectToRow));
-  if (db.chapters.length) await supabase.from("chapters").upsert(db.chapters.map(mapChapterToRow));
-  if (db.questions.length) await supabase.from("questions").upsert(db.questions.map(mapQuestionToRow));
+  if (db.users.length) await upsertInBatches(supabase, "profiles", db.users.map(mapProfileToRow));
+  if (db.subjects.length) await upsertInBatches(supabase, "subjects", db.subjects.map(mapSubjectToRow));
+  if (db.chapters.length) await upsertInBatches(supabase, "chapters", db.chapters.map(mapChapterToRow));
+  if (db.questions.length) await upsertInBatches(supabase, "questions", db.questions.map(mapQuestionToRow));
   if (db.testSeriesFormFields.length) {
     await supabase.from("test_series_form_fields").upsert(
       db.testSeriesFormFields.map((f) => ({

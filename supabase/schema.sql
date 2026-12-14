@@ -75,7 +75,8 @@ create table if not exists public.questions (
   subject_id text not null references public.subjects(id) on delete cascade,
   chapter_id text not null references public.chapters(id) on delete cascade,
   year integer not null default 2026,
-  marks integer not null default 1,
+  year_label text,
+  marks numeric(4,1) not null default 1,
   type text not null check (type in ('MCQ', 'Subjective')),
   difficulty text not null default 'Medium' check (difficulty in ('Easy', 'Medium', 'Hard')),
   source text not null default 'pyq' check (source in ('pyq', 'custom', 'test_series')),
@@ -273,3 +274,7 @@ for select using (bucket_id = 'ayuedu-media');
 grant usage on schema public to service_role;
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
+
+-- Safe migration for existing databases
+alter table if exists public.questions add column if not exists year_label text;
+alter table if exists public.questions alter column marks type numeric(4,1);

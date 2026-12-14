@@ -17,7 +17,7 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
-import type { Chapter, ChapterProgress, Question, Subject } from "@/types";
+import type { Chapter, ChapterProgress, ChapterQuestionCounts, Question, Subject } from "@/types";
 import { QuestionCard } from "@/components/QuestionCard";
 import { saveLocalChapterProgress } from "@/lib/cache";
 
@@ -50,6 +50,9 @@ export function PyqsTab({
   subjects,
   chapters,
   questions,
+  subjectCounts,
+  chapterCounts,
+  loadingSubjectId,
   progressMap,
   starredIds,
   selectedSubjectId,
@@ -64,6 +67,9 @@ export function PyqsTab({
   subjects: Subject[];
   chapters: Chapter[];
   questions: Question[];
+  subjectCounts?: Record<string, number>;
+  chapterCounts?: Record<string, ChapterQuestionCounts>;
+  loadingSubjectId?: string | null;
   progressMap: Record<string, ChapterProgress>;
   starredIds: Set<string>;
   selectedSubjectId: string | null;
@@ -160,7 +166,9 @@ export function PyqsTab({
       }
     };
 
-    const totalInChapter = questions.filter((q) => q.chapterId === activeChapter.id).length;
+    const totalInChapter =
+      chapterCounts?.[activeChapter.id]?.total ??
+      questions.filter((q) => q.chapterId === activeChapter.id).length;
     const solvedCount = existingProg.solvedIds.length;
     const pct = totalInChapter > 0 ? Math.round((solvedCount / totalInChapter) * 100) : 0;
 
@@ -209,7 +217,7 @@ export function PyqsTab({
                 </button>
               ))}
             </div>
-            <span className="text-[11px] text-slate-500 font-semibold">2019–2026</span>
+            <span className="text-[11px] text-slate-500 font-semibold">2022–2026</span>
           </div>
 
           {/* Collapsible Question Palette Grid */}
@@ -221,7 +229,7 @@ export function PyqsTab({
                 <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-blue-600" /> Current</span>
                 <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-slate-200" /> Unvisited</span>
               </div>
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
                 {chapterQuestions.map((q, idx) => {
                   const isCurrent = idx === safeIndex;
                   const isCorrect = existingProg.correctIds.includes(q.id);
@@ -310,6 +318,10 @@ export function PyqsTab({
               </div>
             </div>
           </>
+        ) : loadingSubjectId === activeSubject.id ? (
+          <div className="glass-card rounded-3xl p-8 text-center text-sm text-blue-700 font-semibold">
+            Loading {activeChapter.name} questions...
+          </div>
         ) : (
           <div className="glass-card rounded-3xl p-8 text-center text-sm text-slate-500">
             No {filterType !== "ALL" ? filterType : ""} questions found in this chapter yet.
@@ -341,7 +353,7 @@ export function PyqsTab({
             const chQuestions = questions.filter((q) => q.chapterId === ch.id);
             const prog = progressMap[ch.id];
             const solved = prog?.solvedIds.length || 0;
-            const total = chQuestions.length;
+            const total = chapterCounts?.[ch.id]?.total ?? chQuestions.length;
             const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
             const resumeIdx = prog ? Math.min(prog.currentIndex + 1, Math.max(1, total)) : 1;
 
@@ -391,7 +403,11 @@ export function PyqsTab({
   }
 
   // 1. Subjects Grid View (PYQs Home)
-  const totalPyqCount = questions.length;
+  const countsValues = Object.values(subjectCounts || {});
+  const totalPyqCount =
+    countsValues.length > 0
+      ? countsValues.reduce((sum, n) => sum + n, 0)
+      : questions.length;
   const totalSolvedCount = Object.values(progressMap).reduce(
     (sum, p) => sum + p.solvedIds.length,
     0
@@ -426,7 +442,7 @@ export function PyqsTab({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-xs">
               <Sparkles className="h-3.5 w-3.5 text-sky-200" />
-              2019–2026 Board PYQs
+              2022–2026 Board PYQs
             </div>
             <h2 className="text-lg font-extrabold leading-snug">Class 10 Study Hub</h2>
             <p className="text-xs text-sky-100/90 max-w-[230px]">
@@ -490,12 +506,14 @@ export function PyqsTab({
       <div className="grid grid-cols-2 gap-3">
         {subjects.map((sub) => {
           const subChs = chapters.filter((c) => c.subjectId === sub.id);
-          const subQs = questions.filter((q) => q.subjectId === sub.id);
+          const subTotal =
+            subjectCounts?.[sub.id] ??
+            questions.filter((q) => q.subjectId === sub.id).length;
           const solved = subChs.reduce(
             (sum, c) => sum + (progressMap[c.id]?.solvedIds.length || 0),
             0
           );
-          const pct = subQs.length > 0 ? Math.round((solved / subQs.length) * 100) : 0;
+          const pct = subTotal > 0 ? Math.round((solved / subTotal) * 100) : 0;
 
           return (
             <button
@@ -519,7 +537,7 @@ export function PyqsTab({
                 </div>
                 <h3 className="text-sm font-extrabold text-slate-900">{sub.name}</h3>
                 <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
-                  {subChs.length} Chapters • {subQs.length} PYQs
+                  {subChs.length} Chapters • {subTotal} PYQs
                 </p>
               </div>
 

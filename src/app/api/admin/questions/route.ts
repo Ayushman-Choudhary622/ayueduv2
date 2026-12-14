@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
-import { generateId, updateDb } from "@/lib/db";
+import { generateId, readDb, updateDb } from "@/lib/db";
+import { getBuiltinPyqBank } from "@/lib/seedData";
 import { uploadToSupabaseStorage } from "@/lib/supabase";
 import type { DifficultyLevel, Question, QuestionSource, QuestionType } from "@/types";
 
@@ -9,6 +10,56 @@ async function requireAdmin() {
   if (!user) return { error: blockedReason || "Unauthorized", status: 401 };
   if (user.role !== "admin") return { error: "Admin access required", status: 403 };
   return { user };
+}
+
+function parseYearFields(raw: unknown): { year: number; yearLabel?: string } {
+  const str = String(raw ?? "").trim();
+  if (!str) return { year: 2026 };
+  const match = str.match(/\b(20\d{2}|19\d{2})\b/);
+  const year = match ? Number(match[1]) : Number(str) || 2026;
+  return str !== String(year) ? { year, yearLabel: str } : { year };
+}
+
+export async function GET(request: Request) {
+  const auth = await requireAdmin();
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  const { searchParams } = new URL(request.url);
+  const subjectId = searchParams.get("subjectId") || "ALL";
+  const chapterId = searchParams.get("chapterId") || "ALL";
+  const typeFilter = searchParams.get("type") || "ALL";
+  const search = (searchParams.get("search") || "").trim().toLowerCase();
+  const page = Math.max(1, Number(searchParams.get("page") || 1));
+  const limit = Math.min(2500, Math.max(1, Number(searchParams.get("limit") || 50)));
+
+  const db = await readDb();
+  const filtered = db.questions
+    .filter((q) => q.source !== "test_series")
+    .filter((q) => (subjectId === "ALL" ? true : q.subjectId === subjectId))
+    .filter((q) => (chapterId === "ALL" ? true : q.chapterId === chapterId))
+    .filter((q) => (typeFilter === "ALL" ? true : q.type === typeFilter))
+    .filter((q) =>
+      search
+        ? q.questionText.toLowerCase().includes(search) ||
+          String(q.year).includes(search) ||
+          (q.yearLabel ? q.yearLabel.toLowerCase().includes(search) : false)
+        : true
+    );
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * limit;
+  const items = filtered.slice(start, start + limit);
+
+  return NextResponse.json({
+    questions: items,
+    total,
+    page: safePage,
+    limit,
+    totalPages,
+    filteredIds: filtered.map((q) => q.id),
+  });
 }
 
 export async function POST(request: Request) {
@@ -75,6 +126,22 @@ export async function POST(request: Request) {
         draft.questions = draft.questions.filter((q) => !idSet.has(q.subjectId));
       });
       return NextResponse.json({ ok: true });
+    }
+
+    if (body.kind === "replace_all_pyqs_from_seed") {
+      const bank = getBuiltinPyqBank();
+      const result = await updateDb((draft) => {
+        const preservedNonPyqs = draft.questions.filter((q) => q.source !== "pyq");
+        draft.subjects = bank.subjects;
+        draft.chapters = bank.chapters;
+        draft.questions = [...bank.questions, ...preservedNonPyqs];
+        return {
+          subjects: draft.subjects.length,
+          chapters: draft.chapters.length,
+          pyqs: bank.questions.length,
+        };
+      });
+      return NextResponse.json({ ok: true, ...result });
     }
 
     if (body.kind === "duplicate_question" && body.id) {
@@ -207,13 +274,15 @@ export async function POST(request: Request) {
             ? "Hard"
             : "Medium";
 
+          const parsedYear = parseYearFields(row.year);
           const q: Question = {
             id: generateId("q"),
             subjectId: subject.id,
             chapterId: chapter.id,
             subjectName: subject.name,
             chapterName: chapter.name,
-            year: Number(row.year) || 2026,
+            year: parsedYear.year,
+            ...(parsedYear.yearLabel ? { yearLabel: parsedYear.yearLabel } : {}),
             marks: Number(row.marks) || (type === "MCQ" ? 1 : 3),
             type,
             difficulty,
@@ -264,11 +333,13 @@ export async function POST(request: Request) {
     }
 
     const created = await updateDb((draft) => {
+      const parsedYear = parseYearFields(body.yearLabel || body.year);
       const q: Question = {
         id: generateId("q"),
         subjectId: String(body.subjectId),
         chapterId: String(body.chapterId),
-        year: Number(body.year || 2026),
+        year: parsedYear.year,
+        ...(parsedYear.yearLabel ? { yearLabel: parsedYear.yearLabel } : {}),
         marks: Number(body.marks || 1),
         type: body.type === "Subjective" ? "Subjective" : "MCQ",
         difficulty:
@@ -343,7 +414,11 @@ export async function PATCH(request: Request) {
       if (!q) return null;
       if (body.subjectId) q.subjectId = String(body.subjectId);
       if (body.chapterId) q.chapterId = String(body.chapterId);
-      if (body.year) q.year = Number(body.year);
+      if (body.year !== undefined || body.yearLabel !== undefined) {
+        const parsedYear = parseYearFields(body.yearLabel || body.year);
+        q.year = parsedYear.year;
+        q.yearLabel = parsedYear.yearLabel;
+      }
       if (body.marks) q.marks = Number(body.marks);
       if (body.type) q.type = body.type === "Subjective" ? "Subjective" : "MCQ";
       if (body.difficulty) q.difficulty = body.difficulty;

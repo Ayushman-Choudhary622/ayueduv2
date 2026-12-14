@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckSquare,
   ChevronLeft,
@@ -12,13 +12,16 @@ import {
   Square,
   Trophy,
 } from "lucide-react";
-import type { Chapter, DifficultyLevel, Question, Subject } from "@/types";
+import type { Chapter, ChapterQuestionCounts, DifficultyLevel, Question, Subject } from "@/types";
 import { QuestionCard } from "@/components/QuestionCard";
 
 export function CustomPracticeTab({
   subjects,
   chapters,
   questions,
+  chapterCounts,
+  loadingSubjectId,
+  onEnsureSubjectQuestions,
   starredIds,
   inSession,
   onStartSession,
@@ -29,6 +32,9 @@ export function CustomPracticeTab({
   subjects: Subject[];
   chapters: Chapter[];
   questions: Question[];
+  chapterCounts?: Record<string, ChapterQuestionCounts>;
+  loadingSubjectId?: string | null;
+  onEnsureSubjectQuestions?: (subjectId: string) => void;
   starredIds: Set<string>;
   inSession: boolean;
   onStartSession: (title: string) => void;
@@ -40,6 +46,18 @@ export function CustomPracticeTab({
   const [selectedChapterIds, setSelectedChapterIds] = useState<string[]>([]);
   const [difficulty, setDifficulty] = useState<DifficultyLevel | "Mixed">("Mixed");
   const [questionCount, setQuestionCount] = useState<number>(5);
+
+  useEffect(() => {
+    if (!selectedSubjectId && subjects[0]?.id) {
+      setSelectedSubjectId(subjects[0].id);
+    }
+  }, [subjects, selectedSubjectId]);
+
+  useEffect(() => {
+    if (selectedSubjectId && onEnsureSubjectQuestions) {
+      onEnsureSubjectQuestions(selectedSubjectId);
+    }
+  }, [selectedSubjectId, onEnsureSubjectQuestions]);
 
   const [sessionQuestions, setSessionQuestions] = useState<Question[]>([]);
   const [sessionIndex, setSessionIndex] = useState(0);
@@ -282,7 +300,9 @@ export function CustomPracticeTab({
           <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
             {availableChapters.map((ch) => {
               const checked = selectedChapterIds.includes(ch.id);
-              const count = questions.filter((q) => q.chapterId === ch.id).length;
+              const count =
+                chapterCounts?.[ch.id]?.total ??
+                questions.filter((q) => q.chapterId === ch.id).length;
               return (
                 <button
                   key={ch.id}
@@ -362,10 +382,12 @@ export function CustomPracticeTab({
           className="w-full lean-blue-gradient text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-45 cursor-pointer transition-all"
         >
           <Play className="h-4 w-4 fill-white" />
-          Start Practice ({Math.min(questionCount, matchingPool.length)} Questions)
+          {loadingSubjectId === selectedSubjectId && matchingPool.length === 0
+            ? "Loading subject questions..."
+            : `Start Practice (${Math.min(questionCount, matchingPool.length)} Questions)`}
         </button>
 
-        {matchingPool.length === 0 && (
+        {matchingPool.length === 0 && loadingSubjectId !== selectedSubjectId && (
           <p className="text-center text-xs text-rose-600 font-medium flex items-center justify-center gap-1">
             <Flame className="h-3.5 w-3.5" />
             No questions match this difficulty filter. Try &ldquo;Mixed&rdquo;!

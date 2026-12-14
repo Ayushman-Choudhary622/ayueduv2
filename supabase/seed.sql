@@ -1,6 +1,8 @@
 -- ==============================================================================
 -- AyuEdu — Initial Seed SQL for Supabase Free Tier
 -- Run after supabase/schema.sql
+-- Note: On first launch, the Next.js server auto-seeds all 7 subjects,
+-- 121 chapters, and 8,538 Board PYQs from src/data/pyqs-seed.json.
 -- ==============================================================================
 
 insert into public.app_settings (
@@ -15,7 +17,7 @@ insert into public.app_settings (
   '/images/test-series-banner.svg',
   '/images/test-series-banner.svg',
   'Class 10 Board-Level Probable Test Series',
-  'Unlock 2 Full-Length Board-Level Probable Question Papers crafted from 2019-2025 CBSE trends, complete with timed exam mode & step-by-step Answer Keys.',
+  'Unlock 2 Full-Length Board-Level Probable Question Papers crafted from 2022-2026 CBSE trends, complete with timed exam mode & step-by-step Answer Keys.',
   100,
   21,
   'ayuedu@upi',
@@ -23,36 +25,17 @@ insert into public.app_settings (
   25,
   'Smart Routine Planner',
   'Personalized daily study blocks based on your Improvement Book weak chapters and Class 10 board exam countdown are launching soon!',
-  'Welcome to AyuEdu! Solve 2019-2024 Board PYQs & try vAyu AI for instant step-by-step doubts.'
+  'Welcome to AyuEdu! Solve 8,538 Board PYQs & try vAyu AI for instant step-by-step doubts.'
 ) on conflict (id) do nothing;
 
 insert into public.subjects (id, name, slug, description, icon_name, accent_color, order_index) values
-  ('sub-math', 'Mathematics', 'mathematics', 'Real Numbers, Quadratics, Trigonometry, Triangles & Statistics', 'Calculator', '#2563eb', 1),
-  ('sub-science', 'Science', 'science', 'Chemical Reactions, Life Processes, Electricity & Light', 'Atom', '#0284c7', 2),
-  ('sub-sst', 'SST', 'sst', 'History, Geography, Political Science & Economics', 'Globe2', '#0ea5e9', 3),
-  ('sub-english', 'English', 'english', 'First Flight, Footprints Without Feet, Grammar & Writing', 'BookOpenText', '#1d4ed8', 4),
-  ('sub-sanskrit', 'Sanskrit', 'sanskrit', 'Shemushi Bhag-2, Vyakaranam & Patra Lekhanam', 'ScrollText', '#0369a1', 5),
-  ('sub-ai', 'AI', 'ai', 'CBSE 417: AI Project Cycle, NLP, Computer Vision & Evaluation', 'Cpu', '#3b82f6', 6)
-on conflict (id) do nothing;
-
-insert into public.chapters (id, subject_id, name, chapter_number) values
-  ('ch-math-1', 'sub-math', 'Real Numbers & Polynomials', 1),
-  ('ch-math-2', 'sub-math', 'Quadratic Equations & AP', 2),
-  ('ch-math-3', 'sub-math', 'Introduction to Trigonometry', 3),
-  ('ch-math-4', 'sub-math', 'Triangles & Coordinate Geometry', 4),
-  ('ch-sci-1', 'sub-science', 'Chemical Reactions & Equations', 1),
-  ('ch-sci-2', 'sub-science', 'Life Processes & Control', 2),
-  ('ch-sci-3', 'sub-science', 'Light — Reflection & Refraction', 3),
-  ('ch-sci-4', 'sub-science', 'Electricity & Magnetic Effects', 4),
-  ('ch-sst-1', 'sub-sst', 'Nationalism in Europe & India', 1),
-  ('ch-sst-2', 'sub-sst', 'Resources, Agriculture & Power Sharing', 2),
-  ('ch-sst-3', 'sub-sst', 'Sectors of Indian Economy & Money', 3),
-  ('ch-eng-1', 'sub-english', 'First Flight — Prose & Poetry', 1),
-  ('ch-eng-2', 'sub-english', 'Grammar & Analytical Paragraph', 2),
-  ('ch-san-1', 'sub-sanskrit', 'Shemushi: Suchiparyavaranam & Buddhi', 1),
-  ('ch-san-2', 'sub-sanskrit', 'Sanskrit Vyakaranam: Sandhi & Samasa', 2),
-  ('ch-ai-1', 'sub-ai', 'AI Project Cycle & Ethics', 1),
-  ('ch-ai-2', 'sub-ai', 'Natural Language Processing & Evaluation', 2)
+  ('sub-math-standard', 'Mathematics Standard', 'mathematics-standard', 'Real Numbers, Polynomials, Quadratics, Trigonometry, Circles & Statistics', 'Calculator', '#2563eb', 1),
+  ('sub-math-basic', 'Mathematics Basic', 'mathematics-basic', 'Class 10 Basic Maths: Core Concepts, Algebra, Geometry & Mensuration', 'Calculator', '#1d4ed8', 2),
+  ('sub-science', 'Science', 'science', 'Chemical Reactions, Acids & Bases, Life Processes, Electricity & Light', 'Atom', '#0284c7', 3),
+  ('sub-sst', 'Social Science', 'social-science', 'History, Geography, Political Science & Economics', 'Globe2', '#0ea5e9', 4),
+  ('sub-english', 'English', 'english', 'First Flight, Footprints Without Feet, Grammar & Extracts', 'BookOpenText', '#4f46e5', 5),
+  ('sub-sanskrit', 'Sanskrit', 'sanskrit', 'Shemushi Bhag-2, Vyakaranam, Apatitha & Rachanatmakam Karyam', 'ScrollText', '#0369a1', 6),
+  ('sub-ai', 'Artificial Intelligence', 'artificial-intelligence', 'CBSE 417: AI Project Cycle, NLP, Computer Vision & Model Evaluation', 'Cpu', '#3b82f6', 7)
 on conflict (id) do nothing;
 
 insert into public.test_series_form_fields (id, label, name, type, placeholder, required, options, order_index) values

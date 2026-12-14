@@ -28,6 +28,14 @@ export async function GET() {
     .reduce((sum, u) => sum + u.count, 0);
   const aiQueriesTotal = db.aiUsage.reduce((sum, u) => sum + u.count, 0);
 
+  const nonTestSeries = db.questions.filter((q) => q.source !== "test_series");
+  const questionCountsBySubject: Record<string, number> = {};
+  const questionCountsByChapter: Record<string, number> = {};
+  for (const q of nonTestSeries) {
+    questionCountsBySubject[q.subjectId] = (questionCountsBySubject[q.subjectId] || 0) + 1;
+    questionCountsByChapter[q.chapterId] = (questionCountsByChapter[q.chapterId] || 0) + 1;
+  }
+
   return NextResponse.json({
     persistenceMode: persistence.mode,
     persistenceError: persistence.error || null,
@@ -35,7 +43,7 @@ export async function GET() {
       totalUsers: students.length,
       activeUsers: activeUsers24h,
       pendingPayments,
-      totalPyqs: db.questions.filter((q) => q.source !== "test_series").length,
+      totalPyqs: nonTestSeries.length,
       totalDoubts: db.doubts.length,
       aiQueriesToday,
       aiQueriesTotal,
@@ -43,7 +51,10 @@ export async function GET() {
     users: db.users.map(sanitizeUser),
     subjects: [...db.subjects].sort((a, b) => a.orderIndex - b.orderIndex),
     chapters: [...db.chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
-    questions: db.questions,
+    questions: nonTestSeries.slice(0, 50),
+    totalQuestionsCount: nonTestSeries.length,
+    questionCountsBySubject,
+    questionCountsByChapter,
     registrations: db.testSeriesRegistrations,
     formFields: [...db.testSeriesFormFields].sort((a, b) => a.orderIndex - b.orderIndex),
     papers: db.testSeriesPapers,

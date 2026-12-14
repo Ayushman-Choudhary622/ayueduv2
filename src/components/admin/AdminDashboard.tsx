@@ -54,6 +54,9 @@ interface AdminOverviewData {
   subjects: Subject[];
   chapters: Chapter[];
   questions: Question[];
+  totalQuestionsCount?: number;
+  questionCountsBySubject?: Record<string, number>;
+  questionCountsByChapter?: Record<string, number>;
   registrations: TestSeriesRegistration[];
   formFields: DynamicFormField[];
   papers: TestSeriesPaper[];
@@ -322,6 +325,8 @@ export function AdminDashboard() {
             subjects={data.subjects}
             chapters={data.chapters}
             questions={data.questions}
+            questionCountsBySubject={data.questionCountsBySubject}
+            questionCountsByChapter={data.questionCountsByChapter}
             onRefresh={loadOverview}
           />
         )}

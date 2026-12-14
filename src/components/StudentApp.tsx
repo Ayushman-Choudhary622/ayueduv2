@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bell,
@@ -15,6 +15,7 @@ import type {
   AppSettings,
   Chapter,
   ChapterProgress,
+  ChapterQuestionCounts,
   Question,
   SafeUser,
   Subject,
@@ -93,10 +94,14 @@ export function StudentApp() {
   const [selectedDoubtId, setSelectedDoubtId] = useState<string | null>(null);
   const [selectedDoubtTitle, setSelectedDoubtTitle] = useState("");
 
-  // Catalog data (smart-cached locally)
+  // Catalog data (smart-cached locally + lazy per-subject question loading)
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [chapterCounts, setChapterCounts] = useState<Record<string, ChapterQuestionCounts>>({});
+  const [subjectCounts, setSubjectCounts] = useState<Record<string, number>>({});
+  const [loadingSubjectId, setLoadingSubjectId] = useState<string | null>(null);
+  const loadedSubjectsRef = useRef<Set<string>>(new Set());
   const [progressMap, setProgressMap] = useState<Record<string, ChapterProgress>>({});
   const [starredIds, setStarredIds] = useState<Set<string>>(new Set());
 
@@ -129,22 +134,59 @@ export function StudentApp() {
     hydrateSession();
   }, [hydrateSession]);
 
+  const ensureSubjectQuestions = useCallback(async (subjectId: string) => {
+    if (!subjectId || loadedSubjectsRef.current.has(subjectId)) return;
+
+    const cachedSubQs = await getCachedData<Question[]>(`subject_qs_v1_${subjectId}`, true);
+    if (cachedSubQs && cachedSubQs.length > 0) {
+      setQuestions((prev) => {
+        const others = prev.filter((q) => q.subjectId !== subjectId);
+        return [...others, ...cachedSubQs];
+      });
+      loadedSubjectsRef.current.add(subjectId);
+      return;
+    }
+
+    setLoadingSubjectId(subjectId);
+    try {
+      const res = await fetch(`/api/catalog?subjectId=${encodeURIComponent(subjectId)}`);
+      if (res.ok) {
+        const payload = await res.json();
+        const subQs: Question[] = payload.questions || [];
+        setQuestions((prev) => {
+          const others = prev.filter((q) => q.subjectId !== subjectId);
+          return [...others, ...subQs];
+        });
+        loadedSubjectsRef.current.add(subjectId);
+        await setCachedData(`subject_qs_v1_${subjectId}`, subQs);
+      }
+    } catch {
+      // Offline graceful fallback
+    } finally {
+      setLoadingSubjectId((cur) => (cur === subjectId ? null : cur));
+    }
+  }, []);
+
   const loadCatalog = useCallback(async (currentUser: SafeUser) => {
     // 1. Hydrate instantly from smart local cache (reduces DB reads for 2hr/day sessions)
     const cached = await getCachedData<{
       subjects: Subject[];
       chapters: Chapter[];
       questions: Question[];
+      chapterCounts?: Record<string, ChapterQuestionCounts>;
+      subjectCounts?: Record<string, number>;
       chapterProgress: ChapterProgress[];
       improvementBook: Array<{ questionId: string; reason: string }>;
-    }>("catalog_v1", true);
+    }>("catalog_v2", true);
 
     const localProgress = getLocalProgressMap(currentUser.id);
 
     if (cached) {
-      setSubjects(cached.subjects);
-      setChapters(cached.chapters);
-      setQuestions(cached.questions);
+      setSubjects(cached.subjects || []);
+      setChapters(cached.chapters || []);
+      if (cached.questions?.length) setQuestions(cached.questions);
+      if (cached.chapterCounts) setChapterCounts(cached.chapterCounts);
+      if (cached.subjectCounts) setSubjectCounts(cached.subjectCounts);
       const merged: Record<string, ChapterProgress> = {};
       for (const p of cached.chapterProgress || []) merged[p.chapterId] = p;
       for (const [chId, lp] of Object.entries(localProgress)) merged[chId] = lp;
@@ -170,7 +212,12 @@ export function StudentApp() {
         const fresh = await res.json();
         setSubjects(fresh.subjects || []);
         setChapters(fresh.chapters || []);
-        setQuestions(fresh.questions || []);
+        if (fresh.chapterCounts) setChapterCounts(fresh.chapterCounts);
+        if (fresh.subjectCounts) setSubjectCounts(fresh.subjectCounts);
+        if (!fresh.lazyQuestions && Array.isArray(fresh.questions)) {
+          setQuestions(fresh.questions);
+          loadedSubjectsRef.current = new Set((fresh.subjects || []).map((s: Subject) => s.id));
+        }
         if (fresh.settings) setSettings(fresh.settings);
 
         const merged: Record<string, ChapterProgress> = {};
@@ -192,7 +239,7 @@ export function StudentApp() {
               .map((i: { questionId: string }) => i.questionId)
           )
         );
-        await setCachedData("catalog_v1", fresh);
+        await setCachedData("catalog_v2", fresh);
       }
     } catch {
       // Offline mode keeps using cached catalog
@@ -417,6 +464,9 @@ export function StudentApp() {
                   subjects={subjects}
                   chapters={chapters}
                   questions={questions}
+                  subjectCounts={subjectCounts}
+                  chapterCounts={chapterCounts}
+                  loadingSubjectId={loadingSubjectId}
                   progressMap={progressMap}
                   starredIds={starredIds}
                   selectedSubjectId={pyqSubjectId}
@@ -424,6 +474,7 @@ export function StudentApp() {
                   onSelectSubject={(id, title) => {
                     setPyqSubjectId(id);
                     setPyqSubjectTitle(title || "");
+                    if (id) ensureSubjectQuestions(id);
                   }}
                   onSelectChapter={(id, title) => {
                     setPyqChapterId(id);
@@ -442,6 +493,9 @@ export function StudentApp() {
                   subjects={subjects}
                   chapters={chapters}
                   questions={questions}
+                  chapterCounts={chapterCounts}
+                  loadingSubjectId={loadingSubjectId}
+                  onEnsureSubjectQuestions={ensureSubjectQuestions}
                   starredIds={starredIds}
                   inSession={customInSession}
                   onStartSession={(title) => {

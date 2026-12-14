@@ -22,7 +22,7 @@ import type {
   TestSeriesRegistration,
 } from "@/types";
 import { compressImageToUnder200KB, formatBytesKB } from "@/lib/imageCompression";
-import { MarkdownLite } from "@/components/MarkdownLite";
+import { InlineRichText, MarkdownLite } from "@/components/MarkdownLite";
 
 interface TestSeriesPayload {
   status: "not_applied" | "pending" | "approved" | "rejected";
@@ -288,9 +288,10 @@ export function TestSeriesTab({
                   </span>
                 </div>
 
-                <p className="text-sm font-semibold text-slate-900 leading-relaxed">
-                  {q.questionText}
-                </p>
+                <MarkdownLite
+                  text={q.questionText}
+                  className="space-y-1.5 text-sm font-medium text-slate-900 leading-relaxed"
+                />
 
                 {q.imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -325,7 +326,9 @@ export function TestSeriesTab({
                           <span className="h-5 w-5 rounded-md bg-blue-100 text-blue-800 font-bold flex items-center justify-center shrink-0">
                             {opt.key}
                           </span>
-                          <span>{opt.text}</span>
+                          <span className="min-w-0 flex-1">
+                            <InlineRichText text={opt.text || ""} />
+                          </span>
                         </button>
                       );
                     })}
@@ -350,10 +353,12 @@ export function TestSeriesTab({
                 )}
 
                 {latestAttempt && (
-                  <div className="rounded-2xl bg-sky-50/90 border border-sky-200 p-3 text-xs space-y-1">
-                    <div className="font-bold text-blue-900">
-                      Answer Key: {q.correctAnswer}
-                    </div>
+                  <div className="rounded-2xl bg-sky-50/90 border border-sky-200 p-3 text-xs space-y-1.5">
+                    <div className="font-bold text-blue-900">Answer Key</div>
+                    <MarkdownLite
+                      text={q.correctAnswer}
+                      className="space-y-1 text-xs font-medium text-blue-950 leading-relaxed"
+                    />
                     {q.explanation && <MarkdownLite text={q.explanation} />}
                   </div>
                 )}

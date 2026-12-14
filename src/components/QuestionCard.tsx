@@ -11,7 +11,7 @@ import {
   BookMarked,
 } from "lucide-react";
 import type { Question } from "@/types";
-import { MarkdownLite } from "./MarkdownLite";
+import { InlineRichText, MarkdownLite } from "./MarkdownLite";
 
 export function QuestionCard({
   question,
@@ -77,7 +77,7 @@ export function QuestionCard({
             Q{index + 1}/{total}
           </span>
           <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800">
-            {question.year}
+            {question.yearLabel || question.year}
           </span>
           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
             {question.marks} {question.marks === 1 ? "Mark" : "Marks"}
@@ -116,9 +116,10 @@ export function QuestionCard({
       )}
 
       {/* Question Text */}
-      <div className="text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-line">
-        {question.questionText}
-      </div>
+      <MarkdownLite
+        text={question.questionText}
+        className="space-y-2 text-[15px] font-medium text-slate-900 leading-relaxed"
+      />
 
       {/* Optional Diagram / Image */}
       {question.imageUrl && (
@@ -178,7 +179,9 @@ export function QuestionCard({
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-blue-100/80 text-xs font-bold text-blue-800">
                     {opt.key}
                   </span>
-                  <span>{opt.text}</span>
+                  <span className="min-w-0 flex-1">
+                    <InlineRichText text={opt.text || ""} />
+                  </span>
                 </div>
                 {selectedOption && isCorrect && (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -230,12 +233,13 @@ export function QuestionCard({
           {answerRevealed && (
             <div className="rounded-2xl border border-blue-100 bg-white/95 p-4 space-y-3">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-1.5">
                   Model Answer
                 </div>
-                <p className="text-sm font-semibold text-slate-900">
-                  {question.correctAnswer}
-                </p>
+                <MarkdownLite
+                  text={question.correctAnswer}
+                  className="space-y-1.5 text-sm font-medium text-slate-900 leading-relaxed"
+                />
               </div>
               {question.explanation && (
                 <div className="pt-2 border-t border-slate-100">
