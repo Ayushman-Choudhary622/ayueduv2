@@ -2,8 +2,8 @@ import bcrypt from "bcryptjs";
 import type { DatabaseSchema, Question, Subject, Chapter } from "@/types";
 
 export function createInitialSeedData(): DatabaseSchema {
-  const adminEmail = process.env.ADMIN_EMAIL || "admin@ayuedu.com";
-  const adminPassword = process.env.ADMIN_PASSWORD || "Admin@123";
+  const adminEmail = process.env.ADMIN_EMAIL || "admin";
+  const adminPassword = process.env.ADMIN_PASSWORD || "admin";
   const now = new Date().toISOString();
 
   const adminHash = bcrypt.hashSync(adminPassword, 8);
