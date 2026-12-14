@@ -78,22 +78,33 @@
   animation: splashPulse 2.4s ease-in-out infinite;
 }
 
+@keyframes slideInSoft {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-in {
+  animation: slideInSoft 0.2s ease-out;
+}
+
 .mesh-bg {
-  background-color: #eef5ff;
+  background-color: #f6f9fc;
   background-image:
-    radial-gradient(at 12% 10%, rgba(56, 189, 248, 0.24) 0px, transparent 52%),
-    radial-gradient(at 88% 18%, rgba(37, 99, 235, 0.18) 0px, transparent 50%),
-    radial-gradient(at 50% 90%, rgba(99, 102, 241, 0.16) 0px, transparent 55%);
+    radial-gradient(at 10% 5%, rgba(56, 189, 248, 0.14) 0px, transparent 48%),
+    radial-gradient(at 92% 14%, rgba(37, 99, 235, 0.11) 0px, transparent 45%),
+    radial-gradient(at 50% 95%, rgba(99, 102, 241, 0.08) 0px, transparent 50%);
 }
 
 .glass-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.74) 100%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow:
-    0 12px 36px -12px rgba(29, 78, 216, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background: #ffffff;
+  border: 1px solid #e5ecf6;
+  box-shadow: 0 6px 24px -10px rgba(15, 23, 42, 0.08);
 }
 
 .glass-nav {

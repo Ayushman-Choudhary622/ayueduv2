@@ -108,10 +108,16 @@ export async function askVayuAi(params: {
   imageDataUrl?: string;
   history?: Array<{ role: "user" | "assistant"; content: string }>;
   subject?: string;
+  providerMode?: "auto" | "groq" | "gemini";
+  customInstruction?: string;
 }): Promise<{ text: string; provider: "gemini" | "groq" | "fallback" }> {
   const groqKey = process.env.GROQ_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   const parsedImg = parseBase64DataUrl(params.imageDataUrl);
+  const mode = params.providerMode || "auto";
+  const systemPrompt = params.customInstruction?.trim()
+    ? `${CLASS10_SYSTEM_PROMPT}\n\nAdditional Admin Guidance:\n${params.customInstruction.trim()}`
+    : CLASS10_SYSTEM_PROMPT;
 
   // Instant reply for simple greetings without wasting latency or API quota
   if (!parsedImg && isSimpleGreeting(params.prompt)) {
@@ -122,7 +128,7 @@ export async function askVayuAi(params: {
   }
 
   // 1. Ultra-Fast Groq API (typically ~250-500ms) when GROQ_API_KEY is configured
-  if (groqKey) {
+  if (groqKey && (mode === "auto" || mode === "groq")) {
     try {
       const model = parsedImg
         ? "meta-llama/llama-4-scout-17b-16e-instruct"
@@ -145,7 +151,7 @@ export async function askVayuAi(params: {
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: CLASS10_SYSTEM_PROMPT },
+            { role: "system", content: systemPrompt },
             ...(params.history || []).slice(-4).map((m) => ({
               role: m.role,
               content: m.content,
@@ -168,7 +174,7 @@ export async function askVayuAi(params: {
   }
 
   // 2. Google Gemini API (@google/genai) with fast Flash-Lite for text & Hydrogen for vision + 8s timeout
-  if (geminiKey) {
+  if (geminiKey && (mode === "auto" || mode === "gemini")) {
     try {
       const ai = new GoogleGenAI({ apiKey: geminiKey });
       const historyContext =
@@ -198,7 +204,7 @@ export async function askVayuAi(params: {
       const interaction = await withTimeout(
         ai.interactions.create({
           model: parsedImg ? "gemini-4-hydrogen" : "gemini-3.5-flash-lite",
-          system_instruction: CLASS10_SYSTEM_PROMPT,
+          system_instruction: systemPrompt,
           input: inputParts,
           store: false,
         }),

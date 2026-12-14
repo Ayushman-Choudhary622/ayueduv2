@@ -15,6 +15,7 @@ export async function GET() {
   const today = getTodayDateKey();
   const usageRow = db.aiUsage.find((u) => u.userId === user.id && u.date === today);
   const usedToday = usageRow?.count || 0;
+  const effectiveLimit = db.settings.dailyAiLimit + (user.bonusAiCredits || 0);
 
   const threads = db.aiThreads
     .filter((t) => t.userId === user.id)
@@ -23,8 +24,9 @@ export async function GET() {
   return NextResponse.json({
     threads,
     usedToday,
-    dailyLimit: db.settings.dailyAiLimit,
-    remaining: Math.max(0, db.settings.dailyAiLimit - usedToday),
+    dailyLimit: effectiveLimit,
+    remaining: Math.max(0, effectiveLimit - usedToday),
+    aiEnabled: db.settings.aiEnabled !== false,
   });
 }
 
@@ -49,14 +51,22 @@ export async function POST(request: Request) {
     }
 
     const db = await readDb();
+    if (db.settings.aiEnabled === false && user.role !== "admin") {
+      return NextResponse.json(
+        { error: "vAyu AI is temporarily paused by Administrator for maintenance." },
+        { status: 503 }
+      );
+    }
+
     const today = getTodayDateKey();
     const usageRow = db.aiUsage.find((u) => u.userId === user.id && u.date === today);
     const usedToday = usageRow?.count || 0;
+    const effectiveLimit = db.settings.dailyAiLimit + (user.bonusAiCredits || 0);
 
-    if (user.role !== "admin" && usedToday >= db.settings.dailyAiLimit) {
+    if (user.role !== "admin" && usedToday >= effectiveLimit) {
       return NextResponse.json(
         {
-          error: `Daily vAyu AI limit (${db.settings.dailyAiLimit} queries/day) reached. Credits reset tomorrow!`,
+          error: `Daily vAyu AI limit (${effectiveLimit} queries/day) reached. Credits reset tomorrow!`,
           remaining: 0,
         },
         { status: 429 }
@@ -72,6 +82,8 @@ export async function POST(request: Request) {
       imageDataUrl,
       history: existingThread?.messages.map((m) => ({ role: m.role, content: m.content })),
       subject,
+      providerMode: db.settings.aiProviderMode,
+      customInstruction: db.settings.aiCustomInstruction,
     });
 
     let storedImageUrl = imageDataUrl;
@@ -126,7 +138,7 @@ export async function POST(request: Request) {
 
       return {
         thread: targetThread,
-        remaining: Math.max(0, draft.settings.dailyAiLimit - newUsed),
+        remaining: Math.max(0, effectiveLimit - newUsed),
         usedToday: newUsed,
       };
     });

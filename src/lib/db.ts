@@ -3,6 +3,7 @@ import path from "path";
 import type { DatabaseSchema, SafeUser, UserProfile } from "@/types";
 import { createInitialSeedData } from "./seedData";
 import { getSupabaseAdmin, isSupabaseConfigured } from "./supabase";
+import { loadFullDbFromSupabase, syncDiffToSupabase } from "./supabaseDb";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_FILE = path.join(DATA_DIR, "ayuedu-db.json");
@@ -10,6 +11,8 @@ const DB_FILE = path.join(DATA_DIR, "ayuedu-db.json");
 declare global {
   // eslint-disable-next-line no-var
   var __ayueduDbCache: DatabaseSchema | undefined;
+  // eslint-disable-next-line no-var
+  var __ayueduDbFetchedAt: number | undefined;
   // eslint-disable-next-line no-var
   var __ayueduWriteLock: Promise<void> | undefined;
 }
@@ -47,47 +50,23 @@ function persistLocalDbSync(db: DatabaseSchema) {
     fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf-8");
     fs.renameSync(tmpFile, DB_FILE);
   } catch {
-    // In read-only serverless environments without Supabase, in-memory cache still serves the session
+    // Ephemeral serverless filesystem without Supabase
   }
 }
 
-export async function readDb(): Promise<DatabaseSchema> {
-  // When Supabase is configured, we also support reading/syncing from Supabase tables if initialized,
-  // while keeping fast in-memory + local JSON consistency for zero-latency reads.
+export async function readDb(forceFresh = false): Promise<DatabaseSchema> {
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      // Check if app_settings exists in Supabase; if yes, hydrate settings cleanly
-      try {
-        const { data: settingsRow } = await supabase
-          .from("app_settings")
-          .select("*")
-          .eq("id", "default")
-          .maybeSingle();
-        const db = ensureLocalDbLoaded();
-        if (settingsRow) {
-          db.settings = {
-            appName: settingsRow.app_name ?? db.settings.appName,
-            tagline: settingsRow.tagline ?? db.settings.tagline,
-            logoUrl: settingsRow.logo_url ?? db.settings.logoUrl,
-            splashBannerUrl: settingsRow.splash_banner_url ?? db.settings.splashBannerUrl,
-            testSeriesBannerUrl: settingsRow.test_series_banner_url ?? db.settings.testSeriesBannerUrl,
-            testSeriesTitle: settingsRow.test_series_title ?? db.settings.testSeriesTitle,
-            testSeriesDescription: settingsRow.test_series_description ?? db.settings.testSeriesDescription,
-            testSeriesOriginalPrice: settingsRow.test_series_original_price ?? db.settings.testSeriesOriginalPrice,
-            testSeriesOfferPrice: settingsRow.test_series_offer_price ?? db.settings.testSeriesOfferPrice,
-            upiId: settingsRow.upi_id ?? db.settings.upiId,
-            upiQrUrl: settingsRow.upi_qr_url ?? db.settings.upiQrUrl,
-            dailyAiLimit: settingsRow.daily_ai_limit ?? db.settings.dailyAiLimit,
-            routinePlannerTitle: settingsRow.routine_planner_title ?? db.settings.routinePlannerTitle,
-            routinePlannerText: settingsRow.routine_planner_text ?? db.settings.routinePlannerText,
-            announcementBanner: settingsRow.announcement_banner ?? db.settings.announcementBanner,
-            updatedAt: settingsRow.updated_at ?? db.settings.updatedAt,
-          };
-        }
-        return db;
-      } catch {
-        return ensureLocalDbLoaded();
+      const cacheAgeMs = Date.now() - (globalThis.__ayueduDbFetchedAt || 0);
+      if (!forceFresh && globalThis.__ayueduDbCache && cacheAgeMs < 4000) {
+        return globalThis.__ayueduDbCache;
+      }
+      const remoteDb = await loadFullDbFromSupabase(supabase);
+      if (remoteDb) {
+        globalThis.__ayueduDbCache = remoteDb;
+        globalThis.__ayueduDbFetchedAt = Date.now();
+        return remoteDb;
       }
     }
   }
@@ -99,37 +78,20 @@ export async function updateDb<T>(mutator: (db: DatabaseSchema) => T | Promise<T
   let result!: T;
 
   const nextLock = prevLock.then(async () => {
-    const db = await readDb();
-    result = await mutator(db);
-    globalThis.__ayueduDbCache = db;
-    persistLocalDbSync(db);
+    const current = await readDb(true);
+    const snapshotBefore = structuredClone(current);
+    result = await mutator(current);
+    globalThis.__ayueduDbCache = current;
+    globalThis.__ayueduDbFetchedAt = Date.now();
+    persistLocalDbSync(current);
 
-    // Optional async Supabase settings sync if configured
     if (isSupabaseConfigured()) {
       const supabase = getSupabaseAdmin();
       if (supabase) {
         try {
-          await supabase.from("app_settings").upsert({
-            id: "default",
-            app_name: db.settings.appName,
-            tagline: db.settings.tagline,
-            logo_url: db.settings.logoUrl,
-            splash_banner_url: db.settings.splashBannerUrl,
-            test_series_banner_url: db.settings.testSeriesBannerUrl,
-            test_series_title: db.settings.testSeriesTitle,
-            test_series_description: db.settings.testSeriesDescription,
-            test_series_original_price: db.settings.testSeriesOriginalPrice,
-            test_series_offer_price: db.settings.testSeriesOfferPrice,
-            upi_id: db.settings.upiId,
-            upi_qr_url: db.settings.upiQrUrl,
-            daily_ai_limit: db.settings.dailyAiLimit,
-            routine_planner_title: db.settings.routinePlannerTitle,
-            routine_planner_text: db.settings.routinePlannerText,
-            announcement_banner: db.settings.announcementBanner ?? null,
-            updated_at: db.settings.updatedAt,
-          });
-        } catch {
-          // Non-blocking sync
+          await syncDiffToSupabase(supabase, snapshotBefore, current);
+        } catch (err) {
+          console.error("Supabase sync error:", err);
         }
       }
     }
@@ -151,6 +113,7 @@ export function sanitizeUser(user: UserProfile): SafeUser {
     avatarUrl: user.avatarUrl,
     accountStatus: user.accountStatus,
     testSeriesStatus: user.testSeriesStatus,
+    bonusAiCredits: user.bonusAiCredits ?? 0,
     createdAt: user.createdAt,
     lastActiveAt: user.lastActiveAt,
   };

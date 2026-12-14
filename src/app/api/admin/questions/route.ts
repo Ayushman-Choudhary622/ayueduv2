@@ -18,6 +18,32 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
 
+    // 0. Bulk Delete / Duplicate Question
+    if (body.kind === "bulk_delete" && Array.isArray(body.ids)) {
+      const idSet = new Set((body.ids as unknown[]).map((x) => String(x)));
+      await updateDb((draft) => {
+        draft.questions = draft.questions.filter((q) => !idSet.has(q.id));
+      });
+      return NextResponse.json({ ok: true, deleted: idSet.size });
+    }
+
+    if (body.kind === "duplicate_question" && body.id) {
+      const dup = await updateDb((draft) => {
+        const orig = draft.questions.find((q) => q.id === String(body.id));
+        if (!orig) return null;
+        const copy: Question = {
+          ...orig,
+          id: generateId("q"),
+          questionText: `${orig.questionText} (Copy)`,
+          createdAt: new Date().toISOString(),
+        };
+        draft.questions.unshift(copy);
+        return copy;
+      });
+      if (!dup) return NextResponse.json({ error: "Question not found" }, { status: 404 });
+      return NextResponse.json({ question: dup }, { status: 201 });
+    }
+
     // 1. Add Subject
     if (body.kind === "subject") {
       const name = String(body.name || "").trim();

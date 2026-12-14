@@ -803,6 +803,13 @@ export function createInitialSeedData(): DatabaseSchema {
       routinePlannerText:
         "Personalized daily study blocks based on your Improvement Book weak chapters and Class 10 board exam countdown are launching soon!",
       announcementBanner: "Welcome to AyuEdu! Solve 2019–2026 Board PYQs & try vAyu AI for instant step-by-step doubts.",
+      aiEnabled: true,
+      aiProviderMode: "auto",
+      aiCustomInstruction: "",
+      registrationOpen: true,
+      testSeriesOpen: true,
+      maintenanceMode: false,
+      maintenanceMessage: "AyuEdu is undergoing quick scheduled maintenance. We will be back shortly!",
       updatedAt: now,
     },
     subjects,

@@ -36,6 +36,15 @@ export async function PATCH(request: Request) {
       if (body.routinePlannerTitle !== undefined) s.routinePlannerTitle = String(body.routinePlannerTitle);
       if (body.routinePlannerText !== undefined) s.routinePlannerText = String(body.routinePlannerText);
       if (body.announcementBanner !== undefined) s.announcementBanner = String(body.announcementBanner);
+      if (body.aiEnabled !== undefined) s.aiEnabled = Boolean(body.aiEnabled);
+      if (body.aiProviderMode === "auto" || body.aiProviderMode === "groq" || body.aiProviderMode === "gemini") {
+        s.aiProviderMode = body.aiProviderMode;
+      }
+      if (body.aiCustomInstruction !== undefined) s.aiCustomInstruction = String(body.aiCustomInstruction);
+      if (body.registrationOpen !== undefined) s.registrationOpen = Boolean(body.registrationOpen);
+      if (body.testSeriesOpen !== undefined) s.testSeriesOpen = Boolean(body.testSeriesOpen);
+      if (body.maintenanceMode !== undefined) s.maintenanceMode = Boolean(body.maintenanceMode);
+      if (body.maintenanceMessage !== undefined) s.maintenanceMessage = String(body.maintenanceMessage);
       s.updatedAt = new Date().toISOString();
       return s;
     });

@@ -8,6 +8,8 @@ import {
   BookOpen,
   ClipboardCheck,
   CreditCard,
+  Database,
+  Download,
   LayoutDashboard,
   LogOut,
   MessageCircleQuestion,
@@ -37,6 +39,7 @@ import {
 } from "./AdminModerationAndCmsTab";
 
 interface AdminOverviewData {
+  persistenceMode?: "supabase" | "local";
   stats: {
     totalUsers: number;
     activeUsers: number;
@@ -201,6 +204,40 @@ export function AdminDashboard() {
       <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">
         {section === "overview" && (
           <div className="space-y-5">
+            {/* Database Persistence & Backup Strip */}
+            <div
+              className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+                data.persistenceMode === "supabase"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  : "bg-amber-50 border-amber-200 text-amber-900"
+              }`}
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                <Database className="h-4 w-4 shrink-0" />
+                {data.persistenceMode === "supabase"
+                  ? "Supabase PostgreSQL Connected — All questions, users, payments & progress persist permanently."
+                  : "Local/Ephemeral Mode — Connect NEXT_PUBLIC_SUPABASE_URL & keys in Vercel Env Vars for permanent cloud persistence."}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const blob = new Blob([JSON.stringify(data, null, 2)], {
+                    type: "application/json",
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `ayuedu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-current/20 px-3 py-1.5 font-bold hover:opacity-90 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export JSON Backup
+              </button>
+            </div>
+
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
                 { label: "Total Students", val: data.stats.totalUsers, icon: Users },

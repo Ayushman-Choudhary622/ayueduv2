@@ -449,6 +449,98 @@ export function AdminCmsAndBroadcastTab({
             />
           </div>
         </div>
+
+        {/* Advanced AI & Platform Access Controls */}
+        <div className="rounded-2xl bg-sky-50/80 border border-sky-200 p-4 space-y-3 text-xs">
+          <div className="font-extrabold text-blue-900">
+            AI Engine & Platform Access Controls
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <label className="flex items-center gap-2 font-bold text-slate-800 bg-white rounded-xl px-3 py-2 border border-blue-100 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.aiEnabled !== false}
+                onChange={(e) => setForm({ ...form, aiEnabled: e.target.checked })}
+              />
+              Enable vAyu AI
+            </label>
+
+            <label className="flex items-center gap-2 font-bold text-slate-800 bg-white rounded-xl px-3 py-2 border border-blue-100 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.registrationOpen !== false}
+                onChange={(e) => setForm({ ...form, registrationOpen: e.target.checked })}
+              />
+              Allow New Sign-Ups
+            </label>
+
+            <label className="flex items-center gap-2 font-bold text-slate-800 bg-white rounded-xl px-3 py-2 border border-blue-100 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.testSeriesOpen !== false}
+                onChange={(e) => setForm({ ...form, testSeriesOpen: e.target.checked })}
+              />
+              Test Series Open
+            </label>
+
+            <label className="flex items-center gap-2 font-bold text-rose-700 bg-white rounded-xl px-3 py-2 border border-rose-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(form.maintenanceMode)}
+                onChange={(e) => setForm({ ...form, maintenanceMode: e.target.checked })}
+              />
+              Maintenance Mode
+            </label>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                vAyu AI Provider Routing
+              </label>
+              <select
+                value={form.aiProviderMode || "auto"}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    aiProviderMode: e.target.value as AppSettings["aiProviderMode"],
+                  })
+                }
+                className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2"
+              >
+                <option value="auto">Auto (Groq Fast First → Gemini Fallback)</option>
+                <option value="groq">Groq Only (Ultra-Fast)</option>
+                <option value="gemini">Gemini Only</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                Maintenance Banner Message
+              </label>
+              <input
+                value={form.maintenanceMessage || ""}
+                onChange={(e) => setForm({ ...form, maintenanceMessage: e.target.value })}
+                placeholder="Shown when Maintenance Mode is enabled"
+                className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">
+              Custom vAyu AI Tutor Guidance (System Prompt Add-on)
+            </label>
+            <textarea
+              rows={2}
+              value={form.aiCustomInstruction || ""}
+              onChange={(e) => setForm({ ...form, aiCustomInstruction: e.target.value })}
+              placeholder="e.g., Always mention NCERT page/exercise references and CBSE 2026 marking tips."
+              className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2"
+            />
+          </div>
+        </div>
       </form>
 
       {/* 2. Broadcast Notification Tool */}

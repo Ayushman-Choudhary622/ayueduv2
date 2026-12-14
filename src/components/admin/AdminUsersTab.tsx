@@ -18,6 +18,7 @@ export function AdminUsersTab({
   const [editPhone, setEditPhone] = useState("");
   const [editBoard, setEditBoard] = useState("CBSE");
   const [editTsStatus, setEditTsStatus] = useState("not_applied");
+  const [editBonusCredits, setEditBonusCredits] = useState(0);
   const [tempPassword, setTempPassword] = useState("");
 
   const filtered = useMemo(() => {
@@ -39,6 +40,7 @@ export function AdminUsersTab({
     setEditPhone(u.phone);
     setEditBoard(u.board);
     setEditTsStatus(u.testSeriesStatus);
+    setEditBonusCredits(u.bonusAiCredits || 0);
     setTempPassword("");
   }
 
@@ -55,11 +57,22 @@ export function AdminUsersTab({
         phone: editPhone,
         board: editBoard,
         testSeriesStatus: editTsStatus,
+        bonusAiCredits: editBonusCredits,
         temporaryPassword: tempPassword || undefined,
       }),
     });
     setEditingUser(null);
     await onRefresh();
+  }
+
+  async function resetStudentProgress(u: SafeUser) {
+    if (!window.confirm(`Reset PYQ progress and Improvement Book for ${u.fullName}?`)) return;
+    await fetch("/api/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: u.id, resetProgress: true }),
+    });
+    alert(`Progress reset for ${u.fullName}.`);
   }
 
   async function setStatus(userId: string, accountStatus: "active" | "suspended") {
@@ -279,20 +292,34 @@ export function AdminUsersTab({
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">
-                Test Series Access
-              </label>
-              <select
-                value={editTsStatus}
-                onChange={(e) => setEditTsStatus(e.target.value)}
-                className="w-full rounded-xl border border-blue-100 px-3 py-2 text-sm"
-              >
-                <option value="not_applied">not_applied</option>
-                <option value="pending">pending</option>
-                <option value="approved">approved</option>
-                <option value="rejected">rejected</option>
-              </select>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  Test Series Access
+                </label>
+                <select
+                  value={editTsStatus}
+                  onChange={(e) => setEditTsStatus(e.target.value)}
+                  className="w-full rounded-xl border border-blue-100 px-3 py-2 text-sm"
+                >
+                  <option value="not_applied">not_applied</option>
+                  <option value="pending">pending</option>
+                  <option value="approved">approved</option>
+                  <option value="rejected">rejected</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  Bonus Daily AI Credits
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editBonusCredits}
+                  onChange={(e) => setEditBonusCredits(Number(e.target.value))}
+                  className="w-full rounded-xl border border-blue-100 px-3 py-2 text-sm"
+                />
+              </div>
             </div>
 
             <div>
@@ -308,12 +335,21 @@ export function AdminUsersTab({
               />
             </div>
 
-            <button
-              type="submit"
-              className="w-full lean-blue-gradient text-white font-bold py-3 rounded-2xl shadow-md cursor-pointer"
-            >
-              Save Changes
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => resetStudentProgress(editingUser)}
+                className="rounded-2xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
+              >
+                Reset Progress
+              </button>
+              <button
+                type="submit"
+                className="flex-1 lean-blue-gradient text-white font-bold py-3 rounded-2xl shadow-md cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
           </form>
         </div>
       )}

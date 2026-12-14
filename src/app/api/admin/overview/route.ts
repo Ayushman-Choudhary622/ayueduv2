@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { getTodayDateKey, readDb, sanitizeUser } from "@/lib/db";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
 export async function GET() {
   const { user, blockedReason } = await getAuthenticatedUser();
@@ -28,6 +29,7 @@ export async function GET() {
   const aiQueriesTotal = db.aiUsage.reduce((sum, u) => sum + u.count, 0);
 
   return NextResponse.json({
+    persistenceMode: isSupabaseConfigured() ? "supabase" : "local",
     stats: {
       totalUsers: students.length,
       activeUsers: activeUsers24h,

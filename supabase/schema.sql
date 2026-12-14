@@ -3,22 +3,20 @@
 -- Run this in Supabase SQL Editor (https://supabase.com/dashboard)
 -- ==============================================================================
 
--- Enable UUID extension
-create extension if not exists "pgcrypto";
-
--- 1. Profiles (linked to auth.users or standalone custom auth)
+-- 1. Profiles
 create table if not exists public.profiles (
-  id uuid primary key default gen_random_uuid(),
-  auth_uid uuid unique,
+  id text primary key,
+  auth_uid text unique,
   full_name text not null,
   email text unique not null,
   phone text not null default '',
-  password_hash text,
+  password_hash text not null default '',
   board text not null default 'CBSE',
   role text not null default 'student' check (role in ('student', 'admin')),
   avatar_url text,
   account_status text not null default 'active' check (account_status in ('active', 'suspended', 'terminated')),
   test_series_status text not null default 'not_applied' check (test_series_status in ('not_applied', 'pending', 'approved', 'rejected')),
+  bonus_ai_credits integer not null default 0,
   created_at timestamptz not null default now(),
   last_active_at timestamptz not null default now()
 );
@@ -41,6 +39,13 @@ create table if not exists public.app_settings (
   routine_planner_title text not null default 'Smart Routine Planner',
   routine_planner_text text not null default 'AI-powered daily study schedule tailored to your Class 10 weak chapters & board exam dates is launching soon!',
   announcement_banner text,
+  ai_enabled boolean not null default true,
+  ai_provider_mode text not null default 'auto',
+  ai_custom_instruction text not null default '',
+  registration_open boolean not null default true,
+  test_series_open boolean not null default true,
+  maintenance_mode boolean not null default false,
+  maintenance_message text not null default 'AyuEdu is undergoing quick scheduled maintenance. We will be back shortly!',
   updated_at timestamptz not null default now()
 );
 
@@ -64,12 +69,12 @@ create table if not exists public.chapters (
   description text
 );
 
--- 4. Questions (PYQs, Custom Practice, and Test Series)
+-- 4. Questions (PYQs & Custom Practice)
 create table if not exists public.questions (
   id text primary key,
   subject_id text not null references public.subjects(id) on delete cascade,
   chapter_id text not null references public.chapters(id) on delete cascade,
-  year integer not null default 2024,
+  year integer not null default 2026,
   marks integer not null default 1,
   type text not null check (type in ('MCQ', 'Subjective')),
   difficulty text not null default 'Medium' check (difficulty in ('Easy', 'Medium', 'Hard')),
@@ -88,7 +93,7 @@ create table if not exists public.questions (
 
 -- 5. Persistent Progress Memory (per user per chapter)
 create table if not exists public.chapter_progress (
-  user_id uuid not null references public.profiles(id) on delete cascade,
+  user_id text not null references public.profiles(id) on delete cascade,
   chapter_id text not null references public.chapters(id) on delete cascade,
   current_index integer not null default 0,
   solved_ids jsonb not null default '[]'::jsonb,
@@ -101,8 +106,8 @@ create table if not exists public.chapter_progress (
 -- 6. Improvement Book
 create table if not exists public.improvement_book (
   id text primary key,
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  question_id text not null references public.questions(id) on delete cascade,
+  user_id text not null references public.profiles(id) on delete cascade,
+  question_id text not null,
   reason text not null check (reason in ('wrong', 'starred', 'both')),
   mastered boolean not null default false,
   added_at timestamptz not null default now(),
@@ -125,7 +130,7 @@ create table if not exists public.test_series_form_fields (
 -- 8. Test Series Registrations & Payments
 create table if not exists public.test_series_registrations (
   id text primary key,
-  user_id uuid not null references public.profiles(id) on delete cascade,
+  user_id text not null references public.profiles(id) on delete cascade,
   user_name text not null,
   user_email text not null,
   user_phone text not null,
@@ -153,7 +158,7 @@ create table if not exists public.test_series_papers (
 
 create table if not exists public.test_series_attempts (
   id text primary key,
-  user_id uuid not null references public.profiles(id) on delete cascade,
+  user_id text not null references public.profiles(id) on delete cascade,
   paper_id text not null references public.test_series_papers(id) on delete cascade,
   paper_number integer not null,
   answers jsonb not null default '{}'::jsonb,
@@ -165,7 +170,7 @@ create table if not exists public.test_series_attempts (
 -- 10. Community Doubt Forum
 create table if not exists public.doubts (
   id text primary key,
-  author_id uuid not null references public.profiles(id) on delete cascade,
+  author_id text not null,
   author_name text not null,
   author_avatar text,
   subject text not null,
@@ -205,15 +210,15 @@ create table if not exists public.notifications (
 -- 12. vAyu AI Chat Threads & Daily Usage Quotas
 create table if not exists public.ai_threads (
   id text primary key,
-  user_id uuid not null references public.profiles(id) on delete cascade,
+  user_id text not null references public.profiles(id) on delete cascade,
   title text not null,
   messages jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
 
 create table if not exists public.ai_usage (
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  usage_date date not null default current_date,
+  user_id text not null references public.profiles(id) on delete cascade,
+  usage_date text not null,
   query_count integer not null default 0,
   primary key (user_id, usage_date)
 );
@@ -244,10 +249,15 @@ alter table public.ai_threads enable row level security;
 alter table public.ai_usage enable row level security;
 
 -- Public read policies for static/catalog tables
+drop policy if exists "Public read settings" on public.app_settings;
 create policy "Public read settings" on public.app_settings for select using (true);
+drop policy if exists "Public read subjects" on public.subjects;
 create policy "Public read subjects" on public.subjects for select using (true);
+drop policy if exists "Public read chapters" on public.chapters;
 create policy "Public read chapters" on public.chapters for select using (true);
+drop policy if exists "Public read questions" on public.questions;
 create policy "Public read questions" on public.questions for select using (true);
+drop policy if exists "Public read form fields" on public.test_series_form_fields;
 create policy "Public read form fields" on public.test_series_form_fields for select using (true);
 
 -- Storage bucket for compressed <200KB WebP/JPEG uploads
@@ -255,5 +265,6 @@ insert into storage.buckets (id, name, public)
 values ('ayuedu-media', 'ayuedu-media', true)
 on conflict (id) do nothing;
 
+drop policy if exists "Public read ayuedu media" on storage.objects;
 create policy "Public read ayuedu media" on storage.objects
 for select using (bucket_id = 'ayuedu-media');

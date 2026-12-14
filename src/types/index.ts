@@ -16,6 +16,7 @@ export interface UserProfile {
   avatarUrl?: string;
   accountStatus: AccountStatus;
   testSeriesStatus: TestSeriesAccessStatus;
+  bonusAiCredits?: number;
   createdAt: string;
   lastActiveAt: string;
 }
@@ -30,6 +31,7 @@ export interface SafeUser {
   avatarUrl?: string;
   accountStatus: AccountStatus;
   testSeriesStatus: TestSeriesAccessStatus;
+  bonusAiCredits?: number;
   createdAt: string;
   lastActiveAt: string;
 }
@@ -222,6 +224,13 @@ export interface AppSettings {
   routinePlannerTitle: string;
   routinePlannerText: string;
   announcementBanner?: string;
+  aiEnabled?: boolean;
+  aiProviderMode?: "auto" | "groq" | "gemini";
+  aiCustomInstruction?: string;
+  registrationOpen?: boolean;
+  testSeriesOpen?: boolean;
+  maintenanceMode?: boolean;
+  maintenanceMessage?: string;
   updatedAt: string;
 }
 

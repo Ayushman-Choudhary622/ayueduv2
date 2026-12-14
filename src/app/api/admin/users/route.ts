@@ -27,6 +27,13 @@ export async function PATCH(request: Request) {
       if (body.testSeriesStatus) {
         target.testSeriesStatus = body.testSeriesStatus;
       }
+      if (body.bonusAiCredits !== undefined) {
+        target.bonusAiCredits = Math.max(0, Number(body.bonusAiCredits || 0));
+      }
+      if (body.resetProgress) {
+        draft.chapterProgress = draft.chapterProgress.filter((p) => p.userId !== targetId);
+        draft.improvementBook = draft.improvementBook.filter((i) => i.userId !== targetId);
+      }
       if (body.temporaryPassword && String(body.temporaryPassword).length >= 6) {
         target.passwordHash = await bcrypt.hash(String(body.temporaryPassword), 8);
         draft.notifications.unshift({

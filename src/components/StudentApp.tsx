@@ -276,6 +276,28 @@ export function StudentApp() {
     setActiveTab(tab);
   }
 
+  const isFocusRunner =
+    !drawerScreen &&
+    ((activeTab === "pyqs" && Boolean(pyqChapterId)) ||
+      (activeTab === "custom" && customInSession) ||
+      (activeTab === "test_series" && Boolean(activePaperId)));
+
+  if (user && settings.maintenanceMode && user.role !== "admin") {
+    return (
+      <div className="min-h-screen mesh-bg flex items-center justify-center p-5">
+        <div className="glass-card rounded-3xl p-7 max-w-sm text-center space-y-3">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl lean-blue-gradient text-white">
+            <Sparkles className="h-7 w-7" />
+          </div>
+          <h2 className="text-lg font-extrabold text-slate-900">Scheduled Maintenance</h2>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {settings.maintenanceMessage || "AyuEdu is updating. Please check back in a few minutes!"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       {showSplash && (
@@ -464,38 +486,40 @@ export function StudentApp() {
               )}
             </main>
 
-            {/* Bottom Navigation Bar (5 Tabs) */}
-            <nav className="fixed bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none">
-              <div className="pointer-events-auto w-full max-w-lg glass-nav border-t px-1.5 py-1.5 grid grid-cols-5 gap-1">
-                {(
-                  [
-                    { id: "pyqs", label: "PYQs", icon: BookOpen },
-                    { id: "custom", label: "Practice", icon: SlidersHorizontal },
-                    { id: "vayu", label: "vAyu AI", icon: Sparkles },
-                    { id: "test_series", label: "Tests", icon: ClipboardCheck },
-                    { id: "doubts", label: "Doubts", icon: MessageCircleQuestion },
-                  ] as const
-                ).map((tab) => {
-                  const Icon = tab.icon;
-                  const active = !drawerScreen && activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => switchTab(tab.id)}
-                      className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 px-1 transition-all cursor-pointer ${
-                        active
-                          ? "lean-blue-gradient text-white shadow-md shadow-blue-600/25"
-                          : "text-slate-500 hover:text-blue-700 hover:bg-blue-50/70"
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span className="text-[10px] font-bold leading-tight">{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </nav>
+            {/* Bottom Navigation Bar (5 Tabs — auto-hides inside Focus Mode runners) */}
+            {!isFocusRunner && (
+              <nav className="fixed bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none">
+                <div className="pointer-events-auto w-full max-w-lg glass-nav border-t px-1.5 py-1.5 grid grid-cols-5 gap-1">
+                  {(
+                    [
+                      { id: "pyqs", label: "PYQs", icon: BookOpen },
+                      { id: "custom", label: "Practice", icon: SlidersHorizontal },
+                      { id: "vayu", label: "vAyu AI", icon: Sparkles },
+                      { id: "test_series", label: "Tests", icon: ClipboardCheck },
+                      { id: "doubts", label: "Doubts", icon: MessageCircleQuestion },
+                    ] as const
+                  ).map((tab) => {
+                    const Icon = tab.icon;
+                    const active = !drawerScreen && activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => switchTab(tab.id)}
+                        className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 px-1 transition-all cursor-pointer ${
+                          active
+                            ? "lean-blue-gradient text-white shadow-md shadow-blue-600/25"
+                            : "text-slate-500 hover:text-blue-700 hover:bg-blue-50/70"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        <span className="text-[10px] font-bold leading-tight">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </nav>
+            )}
           </div>
 
           <HamburgerDrawer

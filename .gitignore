@@ -32,8 +32,12 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local demo database
+# local demo database & native build artifacts
 /data/
+/android/
+/ios/
+*.apk
+*.jks
 .vercel
 *.tsbuildinfo
 next-env.d.ts

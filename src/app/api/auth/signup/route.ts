@@ -21,6 +21,13 @@ export async function POST(request: Request) {
     }
 
     const db = await readDb();
+    if (db.settings.registrationOpen === false) {
+      return NextResponse.json(
+        { error: "New student registrations are temporarily paused by the Administrator." },
+        { status: 403 }
+      );
+    }
+
     const existing = db.users.find((u) => u.email.toLowerCase() === email);
     if (existing) {
       return NextResponse.json(

@@ -26,6 +26,7 @@ export async function GET() {
   const today = getTodayDateKey();
   const usageRow = db.aiUsage.find((u) => u.userId === user.id && u.date === today);
   const usedToday = usageRow?.count || 0;
+  const effectiveLimit = db.settings.dailyAiLimit + (user.bonusAiCredits || 0);
   const unreadNotifications = db.notifications.filter(
     (n) => (n.userId === "all" || n.userId === user.id) && !n.readBy.includes(user.id)
   ).length;
@@ -33,8 +34,8 @@ export async function GET() {
   return NextResponse.json({
     user: sanitizeUser(user),
     settings: db.settings,
-    aiCreditsRemaining: Math.max(0, db.settings.dailyAiLimit - usedToday),
-    aiDailyLimit: db.settings.dailyAiLimit,
+    aiCreditsRemaining: Math.max(0, effectiveLimit - usedToday),
+    aiDailyLimit: effectiveLimit,
     unreadNotifications,
   });
 }
