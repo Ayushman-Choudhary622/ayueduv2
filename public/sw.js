@@ -1,12 +1,11 @@
-const CACHE_NAME = "ayuedu-pwa-v1";
+const CACHE_NAME = "ayuedu-pwa-v2";
 const STATIC_ASSETS = [
-  "/",
   "/manifest.json",
   "/icons/icon-192.svg",
   "/icons/icon-512.svg",
   "/images/ayuedu-logo.svg",
   "/images/upi-qr-demo.svg",
-  "/images/test-series-banner.svg"
+  "/images/test-series-banner.svg",
 ];
 
 self.addEventListener("install", (event) => {
@@ -30,15 +29,16 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/api/")) {
-    // Network-first for API routes
+
+  // Never serve stale API responses or HTML page navigations when online
+  if (url.pathname.startsWith("/api/") || request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(() => caches.match(request))
     );
     return;
   }
 
-  // Stale-while-revalidate for static assets & pages
+  // Stale-while-revalidate only for immutable static assets
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
