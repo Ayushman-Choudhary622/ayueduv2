@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import type { DatabaseSchema, SafeUser, UserProfile } from "@/types";
 import { createInitialSeedData } from "./seedData";
-import { getSupabaseAdmin, isSupabaseConfigured } from "./supabase";
+import { getSupabaseAdmin, getSupabaseConfigError, isSupabaseConfigured } from "./supabase";
 import { loadFullDbFromSupabase, syncDiffToSupabase } from "./supabaseDb";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -20,6 +20,8 @@ declare global {
 }
 
 export function getPersistenceStatus(): { mode: "supabase" | "supabase_error" | "local"; error?: string } {
+  const cfgErr = getSupabaseConfigError();
+  if (cfgErr) return { mode: "supabase_error", error: cfgErr };
   if (!isSupabaseConfigured()) return { mode: "local" };
   return globalThis.__ayueduSupabaseStatus || { mode: "supabase" };
 }

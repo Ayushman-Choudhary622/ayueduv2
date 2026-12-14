@@ -6,7 +6,18 @@ const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim()
 const supabaseServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 
 export function isSupabaseConfigured(): boolean {
-  return Boolean(supabaseUrl && (supabaseServiceKey || supabaseAnonKey));
+  return Boolean(supabaseUrl && supabaseServiceKey);
+}
+
+export function getSupabaseConfigError(): string | null {
+  if (!supabaseUrl) return null;
+  if (!supabaseServiceKey) {
+    return "SUPABASE_SERVICE_ROLE_KEY is missing in Vercel Environment Variables.";
+  }
+  if (supabaseServiceKey.startsWith("sb_publishable_")) {
+    return "SUPABASE_SERVICE_ROLE_KEY is set to a publishable key (sb_publishable_). Replace it with your Secret key (sb_secret_...) or legacy service_role key.";
+  }
+  return null;
 }
 
 export function getSupabaseBrowser(): SupabaseClient | null {
@@ -15,8 +26,8 @@ export function getSupabaseBrowser(): SupabaseClient | null {
 }
 
 export function getSupabaseAdmin(): SupabaseClient | null {
-  if (!supabaseUrl || !(supabaseServiceKey || supabaseAnonKey)) return null;
-  return createClient(supabaseUrl, supabaseServiceKey || supabaseAnonKey, {
+  if (!supabaseUrl || !supabaseServiceKey) return null;
+  return createClient(supabaseUrl, supabaseServiceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

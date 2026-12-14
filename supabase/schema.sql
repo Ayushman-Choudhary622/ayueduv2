@@ -268,3 +268,8 @@ on conflict (id) do nothing;
 drop policy if exists "Public read ayuedu media" on storage.objects;
 create policy "Public read ayuedu media" on storage.objects
 for select using (bucket_id = 'ayuedu-media');
+
+-- Ensure service_role has full access to all tables
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
