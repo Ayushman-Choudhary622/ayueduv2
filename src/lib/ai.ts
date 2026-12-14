@@ -14,6 +14,24 @@ function parseBase64DataUrl(dataUrl?: string): { mimeType: string; data: string 
   return { mimeType: match[1], data: match[2] };
 }
 
+function isSimpleGreeting(prompt: string): boolean {
+  const clean = prompt.trim().toLowerCase().replace(/[^a-z\s]/g, "");
+  return [
+    "hi",
+    "hey",
+    "heya",
+    "hello",
+    "hii",
+    "hiii",
+    "yo",
+    "namaste",
+    "good morning",
+    "good afternoon",
+    "good evening",
+    "how are you",
+  ].includes(clean);
+}
+
 function buildSmartFallbackAnswer(prompt: string, hasImage: boolean, contextSubject?: string): string {
   const lower = prompt.toLowerCase();
   const subjectLabel = contextSubject || "Class 10 Board Syllabus";
@@ -76,17 +94,80 @@ function buildSmartFallbackAnswer(prompt: string, hasImage: boolean, contextSubj
   ].join("\n");
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("AI request timed out")), ms)
+    ),
+  ]);
+}
+
 export async function askVayuAi(params: {
   prompt: string;
   imageDataUrl?: string;
   history?: Array<{ role: "user" | "assistant"; content: string }>;
   subject?: string;
 }): Promise<{ text: string; provider: "gemini" | "groq" | "fallback" }> {
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   const parsedImg = parseBase64DataUrl(params.imageDataUrl);
 
-  // 1. Primary: Google Gemini API (@google/genai >= 3.5.0 with gemini-4-hydrogen)
+  // Instant reply for simple greetings without wasting latency or API quota
+  if (!parsedImg && isSimpleGreeting(params.prompt)) {
+    return {
+      text: `Hey! I'm **vAyu AI**, your Class 10 Board Exam tutor. Ask me any Mathematics, Science, SST, English, Sanskrit, or AI question — or snap a photo of a problem for a step-by-step solution!`,
+      provider: "fallback",
+    };
+  }
+
+  // 1. Ultra-Fast Groq API (typically ~250-500ms) when GROQ_API_KEY is configured
+  if (groqKey) {
+    try {
+      const model = parsedImg
+        ? "meta-llama/llama-4-scout-17b-16e-instruct"
+        : "llama-3.3-70b-versatile";
+
+      const userContent = parsedImg
+        ? [
+            { type: "text", text: params.prompt || "Solve this Class 10 question step-by-step." },
+            { type: "image_url", image_url: { url: params.imageDataUrl } },
+          ]
+        : params.prompt;
+
+      const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        signal: AbortSignal.timeout(10000),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${groqKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: CLASS10_SYSTEM_PROMPT },
+            ...(params.history || []).slice(-4).map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+            { role: "user", content: userContent },
+          ],
+          temperature: 0.35,
+          max_tokens: 900,
+        }),
+      });
+
+      if (resp.ok) {
+        const data = await resp.json();
+        const text = data?.choices?.[0]?.message?.content;
+        if (text) return { text, provider: "groq" };
+      }
+    } catch (err) {
+      console.error("Groq API error, trying Gemini:", err);
+    }
+  }
+
+  // 2. Google Gemini API (@google/genai) with fast Flash-Lite for text & Hydrogen for vision + 8s timeout
   if (geminiKey) {
     try {
       const ai = new GoogleGenAI({ apiKey: geminiKey });
@@ -114,67 +195,25 @@ export async function askVayuAi(params: {
         });
       }
 
-      const interaction = await ai.interactions.create({
-        model: "gemini-4-hydrogen",
-        system_instruction: CLASS10_SYSTEM_PROMPT,
-        input: inputParts,
-        store: false,
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: parsedImg ? "gemini-4-hydrogen" : "gemini-3.5-flash-lite",
+          system_instruction: CLASS10_SYSTEM_PROMPT,
+          input: inputParts,
+          store: false,
+        }),
+        8000
+      );
 
       if (interaction.output_text) {
         return { text: interaction.output_text, provider: "gemini" };
       }
     } catch (err) {
-      console.error("Gemini API error, attempting fallback:", err);
+      console.error("Gemini API error, using fast fallback:", err);
     }
   }
 
-  // 2. Secondary: Groq API Free Tier (supports vision & text)
-  if (groqKey) {
-    try {
-      const model = parsedImg
-        ? "meta-llama/llama-4-scout-17b-16e-instruct"
-        : "llama-3.3-70b-versatile";
-
-      const userContent = parsedImg
-        ? [
-            { type: "text", text: params.prompt || "Solve this Class 10 question step-by-step." },
-            { type: "image_url", image_url: { url: params.imageDataUrl } },
-          ]
-        : params.prompt;
-
-      const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${groqKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: CLASS10_SYSTEM_PROMPT },
-            ...(params.history || []).slice(-4).map((m) => ({
-              role: m.role,
-              content: m.content,
-            })),
-            { role: "user", content: userContent },
-          ],
-          temperature: 0.4,
-          max_tokens: 1024,
-        }),
-      });
-
-      if (resp.ok) {
-        const data = await resp.json();
-        const text = data?.choices?.[0]?.message?.content;
-        if (text) return { text, provider: "groq" };
-      }
-    } catch (err) {
-      console.error("Groq API error, using offline fallback:", err);
-    }
-  }
-
-  // 3. Deterministic Class 10 Syllabus Fallback (ensures 0 crashes in unconfigured local preview)
+  // 3. Instant deterministic fallback
   return {
     text: buildSmartFallbackAnswer(params.prompt, Boolean(parsedImg), params.subject),
     provider: "fallback",
