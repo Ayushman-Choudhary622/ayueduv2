@@ -1,8 +1,7 @@
 {
   "name": "ayu-efu",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "AyuEdu Class 10 Board Exam Preparation PWA",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
