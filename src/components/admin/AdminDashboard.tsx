@@ -39,7 +39,8 @@ import {
 } from "./AdminModerationAndCmsTab";
 
 interface AdminOverviewData {
-  persistenceMode?: "supabase" | "local";
+  persistenceMode?: "supabase" | "supabase_error" | "local";
+  persistenceError?: string | null;
   stats: {
     totalUsers: number;
     activeUsers: number;
@@ -209,6 +210,8 @@ export function AdminDashboard() {
               className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
                 data.persistenceMode === "supabase"
                   ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  : data.persistenceMode === "supabase_error"
+                  ? "bg-rose-50 border-rose-200 text-rose-900"
                   : "bg-amber-50 border-amber-200 text-amber-900"
               }`}
             >
@@ -216,6 +219,8 @@ export function AdminDashboard() {
                 <Database className="h-4 w-4 shrink-0" />
                 {data.persistenceMode === "supabase"
                   ? "Supabase PostgreSQL Connected — All questions, users, payments & progress persist permanently."
+                  : data.persistenceMode === "supabase_error"
+                  ? `Supabase Error: ${data.persistenceError || "Tables missing or key invalid — run supabase/schema.sql in Supabase SQL Editor."}`
                   : "Local/Ephemeral Mode — Connect NEXT_PUBLIC_SUPABASE_URL & keys in Vercel Env Vars for permanent cloud persistence."}
               </div>
               <button

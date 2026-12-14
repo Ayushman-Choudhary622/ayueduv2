@@ -188,7 +188,7 @@ function mapQuestionToRow(q: Question) {
 
 export async function loadFullDbFromSupabase(
   supabase: SupabaseClient
-): Promise<DatabaseSchema | null> {
+): Promise<{ db: DatabaseSchema | null; error?: string }> {
   try {
     const [
       profilesRes,
@@ -226,16 +226,21 @@ export async function loadFullDbFromSupabase(
       supabase.from("ai_usage").select("*"),
     ]);
 
-    // If core tables query failed (e.g. schema not run yet), return null to fall back cleanly
-    if (profilesRes.error || subjectsRes.error) {
-      return null;
+    const firstErr =
+      profilesRes.error ||
+      settingsRes.error ||
+      subjectsRes.error ||
+      chaptersRes.error ||
+      questionsRes.error;
+    if (firstErr) {
+      return { db: null, error: firstErr.message };
     }
 
     // Auto-seed Supabase on first launch if empty
     if ((profilesRes.data?.length || 0) === 0 && (subjectsRes.data?.length || 0) === 0) {
       const seeded = createInitialSeedData();
       await seedSupabaseDb(supabase, seeded);
-      return seeded;
+      return { db: seeded };
     }
 
     const seedDefaults = createInitialSeedData();
@@ -410,24 +415,26 @@ export async function loadFullDbFromSupabase(
     );
 
     return {
-      users,
-      settings,
-      subjects,
-      chapters,
-      questions,
-      chapterProgress,
-      improvementBook,
-      testSeriesFormFields,
-      testSeriesRegistrations,
-      testSeriesPapers,
-      testSeriesAttempts,
-      doubts,
-      notifications,
-      aiThreads,
-      aiUsage,
+      db: {
+        users,
+        settings,
+        subjects,
+        chapters,
+        questions,
+        chapterProgress,
+        improvementBook,
+        testSeriesFormFields,
+        testSeriesRegistrations,
+        testSeriesPapers,
+        testSeriesAttempts,
+        doubts,
+        notifications,
+        aiThreads,
+        aiUsage,
+      },
     };
-  } catch {
-    return null;
+  } catch (err) {
+    return { db: null, error: err instanceof Error ? err.message : "Supabase query failed" };
   }
 }
 
@@ -445,10 +452,18 @@ async function syncTableByIds<T extends { id: string }>(
   const changed = nextItems.filter((i) => prevJson.get(i.id) !== JSON.stringify(i));
 
   if (deletedIds.length > 0) {
-    await supabase.from(table).delete().in("id", deletedIds);
+    for (let i = 0; i < deletedIds.length; i += 100) {
+      const batch = deletedIds.slice(i, i + 100);
+      const { error } = await supabase.from(table).delete().in("id", batch);
+      if (error) throw new Error(`Delete failed on ${table}: ${error.message}`);
+    }
   }
   if (changed.length > 0) {
-    await supabase.from(table).upsert(changed.map(mapper));
+    for (let i = 0; i < changed.length; i += 100) {
+      const batch = changed.slice(i, i + 100).map(mapper);
+      const { error } = await supabase.from(table).upsert(batch);
+      if (error) throw new Error(`Upsert failed on ${table}: ${error.message}`);
+    }
   }
 }
 

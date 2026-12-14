@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
-import { getTodayDateKey, readDb, sanitizeUser } from "@/lib/db";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { getPersistenceStatus, getTodayDateKey, readDb, sanitizeUser } from "@/lib/db";
 
 export async function GET() {
   const { user, blockedReason } = await getAuthenticatedUser();
@@ -12,7 +11,8 @@ export async function GET() {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 
-  const db = await readDb();
+  const db = await readDb(true);
+  const persistence = getPersistenceStatus();
   const today = getTodayDateKey();
   const nowMs = Date.now();
 
@@ -29,7 +29,8 @@ export async function GET() {
   const aiQueriesTotal = db.aiUsage.reduce((sum, u) => sum + u.count, 0);
 
   return NextResponse.json({
-    persistenceMode: isSupabaseConfigured() ? "supabase" : "local",
+    persistenceMode: persistence.mode,
+    persistenceError: persistence.error || null,
     stats: {
       totalUsers: students.length,
       activeUsers: activeUsers24h,

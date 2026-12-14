@@ -15,6 +15,13 @@ declare global {
   var __ayueduDbFetchedAt: number | undefined;
   // eslint-disable-next-line no-var
   var __ayueduWriteLock: Promise<void> | undefined;
+  // eslint-disable-next-line no-var
+  var __ayueduSupabaseStatus: { mode: "supabase" | "supabase_error" | "local"; error?: string } | undefined;
+}
+
+export function getPersistenceStatus(): { mode: "supabase" | "supabase_error" | "local"; error?: string } {
+  if (!isSupabaseConfigured()) return { mode: "local" };
+  return globalThis.__ayueduSupabaseStatus || { mode: "supabase" };
 }
 
 function ensureLocalDbLoaded(): DatabaseSchema {
@@ -62,13 +69,20 @@ export async function readDb(forceFresh = false): Promise<DatabaseSchema> {
       if (!forceFresh && globalThis.__ayueduDbCache && cacheAgeMs < 4000) {
         return globalThis.__ayueduDbCache;
       }
-      const remoteDb = await loadFullDbFromSupabase(supabase);
+      const { db: remoteDb, error } = await loadFullDbFromSupabase(supabase);
       if (remoteDb) {
         globalThis.__ayueduDbCache = remoteDb;
         globalThis.__ayueduDbFetchedAt = Date.now();
+        globalThis.__ayueduSupabaseStatus = { mode: "supabase" };
         return remoteDb;
       }
+      globalThis.__ayueduSupabaseStatus = {
+        mode: "supabase_error",
+        error: error || "Could not connect to Supabase tables",
+      };
     }
+  } else {
+    globalThis.__ayueduSupabaseStatus = { mode: "local" };
   }
   return ensureLocalDbLoaded();
 }
@@ -90,8 +104,13 @@ export async function updateDb<T>(mutator: (db: DatabaseSchema) => T | Promise<T
       if (supabase) {
         try {
           await syncDiffToSupabase(supabase, snapshotBefore, current);
+          if (globalThis.__ayueduSupabaseStatus?.mode === "supabase") {
+            globalThis.__ayueduSupabaseStatus = { mode: "supabase" };
+          }
         } catch (err) {
-          console.error("Supabase sync error:", err);
+          const msg = err instanceof Error ? err.message : "Supabase sync failed";
+          console.error("Supabase sync error:", msg);
+          globalThis.__ayueduSupabaseStatus = { mode: "supabase_error", error: msg };
         }
       }
     }
