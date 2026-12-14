@@ -131,7 +131,7 @@ export function AdminTestSeriesTab({
       id: `ts${selectedPaperNum}-${Date.now().toString(36)}`,
       subjectId: "sub-math",
       chapterId: "ch-math-1",
-      year: 2025,
+      year: 2026,
       marks: newQMarks,
       type: newQType,
       difficulty: "Medium",

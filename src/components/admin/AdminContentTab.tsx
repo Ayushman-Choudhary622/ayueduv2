@@ -78,7 +78,7 @@ export function AdminContentTab({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [qSubId, setQSubId] = useState(subjects[0]?.id || "");
   const [qChId, setQChId] = useState(chapters[0]?.id || "");
-  const [qYear, setQYear] = useState(2024);
+  const [qYear, setQYear] = useState(2026);
   const [qMarks, setQMarks] = useState(1);
   const [qType, setQType] = useState<QuestionType>("MCQ");
   const [qDiff, setQDiff] = useState<DifficultyLevel>("Medium");

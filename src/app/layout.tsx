@@ -5,7 +5,7 @@ import { PwaRegistrar } from "@/components/PwaRegistrar";
 export const metadata: Metadata = {
   title: "AyuEdu — Class 10 Board Exam Preparation",
   description:
-    "All-in-one Class 10 Board Exam PWA: PYQs (2019–Present), Custom Practice, vAyu AI Vision Tutor, Board Test Series & Community Doubt Forum.",
+    "All-in-one Class 10 Board Exam PWA: PYQs (2019–2026), Custom Practice, vAyu AI Vision Tutor, Board Test Series & Community Doubt Forum.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

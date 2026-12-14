@@ -793,7 +793,7 @@ export function createInitialSeedData(): DatabaseSchema {
       testSeriesBannerUrl: "/images/test-series-banner.svg",
       testSeriesTitle: "Class 10 Board-Level Probable Test Series",
       testSeriesDescription:
-        "Unlock 2 Full-Length Board-Level Probable Question Papers crafted from 2019–2025 CBSE trends, complete with timed exam mode & step-by-step Answer Keys.",
+        "Unlock 2 Full-Length Board-Level Probable Question Papers crafted from 2019–2026 CBSE trends, complete with timed exam mode & step-by-step Answer Keys.",
       testSeriesOriginalPrice: 100,
       testSeriesOfferPrice: 21,
       upiId: "ayuedu@upi",
@@ -936,7 +936,7 @@ export function createInitialSeedData(): DatabaseSchema {
         userId: "all",
         title: "Welcome to AyuEdu Class 10!",
         message:
-          "All 2019–2024 Board PYQs across Mathematics, Science, SST, English, Sanskrit & AI are live. Try vAyu AI for instant photo doubt solving!",
+          "All 2019–2026 Board PYQs across Mathematics, Science, SST, English, Sanskrit & AI are live. Try vAyu AI for instant photo doubt solving!",
         type: "announcement",
         readBy: [],
         createdAt: now,

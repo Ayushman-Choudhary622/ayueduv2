@@ -137,7 +137,7 @@ export async function POST(request: Request) {
             chapterId: chapter.id,
             subjectName: subject.name,
             chapterName: chapter.name,
-            year: Number(row.year) || 2024,
+            year: Number(row.year) || 2026,
             marks: Number(row.marks) || (type === "MCQ" ? 1 : 3),
             type,
             difficulty,
@@ -192,7 +192,7 @@ export async function POST(request: Request) {
         id: generateId("q"),
         subjectId: String(body.subjectId),
         chapterId: String(body.chapterId),
-        year: Number(body.year || 2024),
+        year: Number(body.year || 2026),
         marks: Number(body.marks || 1),
         type: body.type === "Subjective" ? "Subjective" : "MCQ",
         difficulty:
