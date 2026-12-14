@@ -1,0 +1,51 @@
+import { NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/auth";
+import { getTodayDateKey, readDb, sanitizeUser } from "@/lib/db";
+
+export async function GET() {
+  const { user, blockedReason } = await getAuthenticatedUser();
+  if (!user) {
+    return NextResponse.json({ error: blockedReason || "Unauthorized" }, { status: 401 });
+  }
+  if (user.role !== "admin") {
+    return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+  }
+
+  const db = await readDb();
+  const today = getTodayDateKey();
+  const nowMs = Date.now();
+
+  const students = db.users.filter((u) => u.role === "student");
+  const activeUsers24h = students.filter(
+    (u) => nowMs - new Date(u.lastActiveAt).getTime() <= 24 * 60 * 60 * 1000
+  ).length;
+  const pendingPayments = db.testSeriesRegistrations.filter(
+    (r) => r.status === "pending"
+  ).length;
+  const aiQueriesToday = db.aiUsage
+    .filter((u) => u.date === today)
+    .reduce((sum, u) => sum + u.count, 0);
+  const aiQueriesTotal = db.aiUsage.reduce((sum, u) => sum + u.count, 0);
+
+  return NextResponse.json({
+    stats: {
+      totalUsers: students.length,
+      activeUsers: activeUsers24h,
+      pendingPayments,
+      totalPyqs: db.questions.filter((q) => q.source !== "test_series").length,
+      totalDoubts: db.doubts.length,
+      aiQueriesToday,
+      aiQueriesTotal,
+    },
+    users: db.users.map(sanitizeUser),
+    subjects: [...db.subjects].sort((a, b) => a.orderIndex - b.orderIndex),
+    chapters: [...db.chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
+    questions: db.questions,
+    registrations: db.testSeriesRegistrations,
+    formFields: [...db.testSeriesFormFields].sort((a, b) => a.orderIndex - b.orderIndex),
+    papers: db.testSeriesPapers,
+    doubts: db.doubts,
+    settings: db.settings,
+    notifications: db.notifications.slice(0, 30),
+  });
+}
