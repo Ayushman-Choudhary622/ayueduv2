@@ -158,6 +158,14 @@ export interface AiDailyUsage {
   count: number;
 }
 
+export interface NoteAccessRule {
+  isPublic: boolean;
+  allowedUserIds: string[];
+  hidden?: boolean;
+}
+
+export type NotesAccessConfig = Record<string, NoteAccessRule>;
+
 export interface AppSettings {
   appName: string;
   tagline: string;
@@ -166,6 +174,7 @@ export interface AppSettings {
   dailyAiLimit: number;
   dailyGoalTarget?: number;
   boardExamDate?: string; // ISO YYYY-MM-DD for countdown card
+  notesAccessConfig?: NotesAccessConfig;
   routinePlannerTitle: string;
   routinePlannerText: string;
   announcementBanner?: string;

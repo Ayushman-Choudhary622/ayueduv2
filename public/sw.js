@@ -1,4 +1,4 @@
-const CACHE_NAME = "ayuedu-pwa-v3";
+const CACHE_NAME = "ayuedu-pwa-v4";
 const STATIC_ASSETS = [
   "/manifest.json",
   "/icons/icon-192.svg",
@@ -28,8 +28,12 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // Never serve stale API responses or HTML page navigations when online
-  if (url.pathname.startsWith("/api/") || request.mode === "navigate") {
+  // Never cache API responses, protected notes, or HTML navigations
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/notes/") ||
+    request.mode === "navigate"
+  ) {
     event.respondWith(
       fetch(request).catch(() => caches.match(request))
     );

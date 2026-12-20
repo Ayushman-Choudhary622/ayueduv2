@@ -28,6 +28,7 @@ import type {
 import { AdminLogin } from "./AdminLogin";
 import { AdminContentTab } from "./AdminContentTab";
 import { AdminUsersTab } from "./AdminUsersTab";
+import { AdminNotesTab } from "./AdminNotesTab";
 import {
   AdminCmsAndBroadcastTab,
   AdminModerationTab,
@@ -57,7 +58,7 @@ interface AdminOverviewData {
   settings: AppSettings;
 }
 
-type AdminSection = "overview" | "content" | "users" | "moderation" | "cms";
+type AdminSection = "overview" | "content" | "notes" | "users" | "moderation" | "cms";
 
 export function AdminDashboard() {
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -115,6 +116,7 @@ export function AdminDashboard() {
   }> = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "content", label: "Questions & CSV", icon: BookOpen },
+    { id: "notes", label: "Notes Control", icon: FileText },
     { id: "users", label: "Users", icon: Users },
     { id: "moderation", label: "Doubts Mod", icon: MessageCircleQuestion },
     { id: "cms", label: "CMS & Push", icon: Settings2 },
@@ -323,6 +325,8 @@ export function AdminDashboard() {
             onRefresh={loadOverview}
           />
         )}
+
+        {section === "notes" && <AdminNotesTab />}
 
         {section === "users" && (
           <AdminUsersTab users={data.users} onRefresh={loadOverview} />

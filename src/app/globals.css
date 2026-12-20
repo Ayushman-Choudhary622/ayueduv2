@@ -206,3 +206,9 @@
   overflow-y: hidden;
   padding: 0.25rem 0;
 }
+
+@media print {
+  .protected-note-viewer {
+    display: none !important;
+  }
+}

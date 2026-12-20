@@ -31,6 +31,7 @@ create table if not exists public.app_settings (
   daily_ai_limit integer not null default 25,
   daily_goal_target integer not null default 10,
   board_exam_date text default '2027-02-15',
+  notes_access_config jsonb not null default '{}'::jsonb,
   routine_planner_title text not null default 'Smart Routine Planner',
   routine_planner_text text not null default 'AI-powered daily study schedule tailored to your Class 10 weak chapters & board exam dates is launching soon!',
   announcement_banner text,
@@ -216,3 +217,4 @@ alter table if exists public.questions alter column marks type numeric(4,1);
 alter table if exists public.profiles add column if not exists target_percentage text default '95%+';
 alter table if exists public.app_settings add column if not exists daily_goal_target integer not null default 10;
 alter table if exists public.app_settings add column if not exists board_exam_date text default '2027-02-15';
+alter table if exists public.app_settings add column if not exists notes_access_config jsonb not null default '{}'::jsonb;

@@ -67,6 +67,10 @@ function mapSettingsFromRow(r: Record<string, unknown>, fallback: AppSettings): 
     dailyAiLimit: Number(r.daily_ai_limit ?? fallback.dailyAiLimit),
     dailyGoalTarget: Number(r.daily_goal_target ?? fallback.dailyGoalTarget ?? 10),
     boardExamDate: r.board_exam_date ? String(r.board_exam_date) : fallback.boardExamDate,
+    notesAccessConfig:
+      r.notes_access_config && typeof r.notes_access_config === "object"
+        ? (r.notes_access_config as AppSettings["notesAccessConfig"])
+        : fallback.notesAccessConfig || {},
     routinePlannerTitle: String(r.routine_planner_title ?? fallback.routinePlannerTitle),
     routinePlannerText: String(r.routine_planner_text ?? fallback.routinePlannerText),
     announcementBanner:
@@ -95,6 +99,7 @@ function mapSettingsToRow(s: AppSettings) {
     daily_ai_limit: s.dailyAiLimit,
     daily_goal_target: s.dailyGoalTarget ?? 10,
     board_exam_date: s.boardExamDate ?? "2027-02-15",
+    notes_access_config: s.notesAccessConfig ?? {},
     routine_planner_title: s.routinePlannerTitle,
     routine_planner_text: s.routinePlannerText,
     announcement_banner: s.announcementBanner ?? null,
@@ -112,6 +117,7 @@ function sanitizeLegacySettingsRow(row: Record<string, unknown>) {
   const copy = { ...row };
   delete copy.daily_goal_target;
   delete copy.board_exam_date;
+  delete copy.notes_access_config;
   return copy;
 }
 
@@ -429,7 +435,9 @@ async function upsertBatchWithFallback(
 
   if (
     table === "app_settings" &&
-    (error.message.includes("daily_goal_target") || error.message.includes("board_exam_date"))
+    (error.message.includes("daily_goal_target") ||
+      error.message.includes("board_exam_date") ||
+      error.message.includes("notes_access_config"))
   ) {
     const { error: retryErr } = await supabase
       .from(table)

@@ -64,6 +64,7 @@ export function createInitialSeedData(): DatabaseSchema {
       dailyAiLimit: 25,
       dailyGoalTarget: 10,
       boardExamDate: "2027-02-15",
+      notesAccessConfig: {},
       routinePlannerTitle: "Smart Routine Planner",
       routinePlannerText:
         "Personalized daily study blocks based on your Improvement Book weak chapters and Class 10 board exam countdown are launching soon!",
