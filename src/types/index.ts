@@ -1,9 +1,8 @@
 export type UserRole = "student" | "admin";
 export type AccountStatus = "active" | "suspended" | "terminated";
-export type TestSeriesAccessStatus = "not_applied" | "pending" | "approved" | "rejected";
 export type QuestionType = "MCQ" | "Subjective";
 export type DifficultyLevel = "Easy" | "Medium" | "Hard";
-export type QuestionSource = "pyq" | "custom" | "test_series";
+export type QuestionSource = "pyq" | "custom";
 
 export interface UserProfile {
   id: string;
@@ -15,7 +14,7 @@ export interface UserProfile {
   role: UserRole;
   avatarUrl?: string;
   accountStatus: AccountStatus;
-  testSeriesStatus: TestSeriesAccessStatus;
+  targetPercentage?: string;
   bonusAiCredits?: number;
   createdAt: string;
   lastActiveAt: string;
@@ -30,7 +29,7 @@ export interface SafeUser {
   role: UserRole;
   avatarUrl?: string;
   accountStatus: AccountStatus;
-  testSeriesStatus: TestSeriesAccessStatus;
+  targetPercentage?: string;
   bonusAiCredits?: number;
   createdAt: string;
   lastActiveAt: string;
@@ -67,7 +66,6 @@ export interface Question {
   type: QuestionType;
   difficulty: DifficultyLevel;
   source: QuestionSource;
-  paperNumber?: number;
   questionText: string;
   imageUrl?: string;
   optionA?: string;
@@ -99,55 +97,6 @@ export interface ImprovementItem {
   updatedAt: string;
 }
 
-export interface DynamicFormField {
-  id: string;
-  label: string;
-  name: string;
-  type: "text" | "email" | "tel" | "number" | "select" | "textarea";
-  placeholder?: string;
-  required: boolean;
-  options?: string[];
-  orderIndex: number;
-}
-
-export interface TestSeriesRegistration {
-  id: string;
-  userId: string;
-  userName: string;
-  userEmail: string;
-  userPhone: string;
-  formData: Record<string, string>;
-  utrNumber: string;
-  screenshotUrl?: string;
-  status: "pending" | "approved" | "rejected";
-  rejectionReason?: string;
-  submittedAt: string;
-  reviewedAt?: string;
-}
-
-export interface TestSeriesPaper {
-  id: string;
-  paperNumber: 1 | 2;
-  title: string;
-  subtitle: string;
-  durationMinutes: number;
-  totalMarks: number;
-  instructions: string;
-  questions: Question[];
-  updatedAt: string;
-}
-
-export interface TestSeriesAttempt {
-  id: string;
-  userId: string;
-  paperId: string;
-  paperNumber: number;
-  answers: Record<string, string>;
-  score: number;
-  totalMarks: number;
-  submittedAt: string;
-}
-
 export interface DoubtReply {
   id: string;
   doubtId: string;
@@ -158,7 +107,7 @@ export interface DoubtReply {
   isPinned: boolean;
   content: string;
   imageUrl?: string;
-  upvotes: string[]; // array of userIds
+  upvotes: string[];
   createdAt: string;
 }
 
@@ -172,7 +121,7 @@ export interface DoubtPost {
   description: string;
   imageUrl?: string;
   isPinned: boolean;
-  upvotes: string[]; // array of userIds
+  upvotes: string[];
   replies: DoubtReply[];
   createdAt: string;
 }
@@ -182,7 +131,7 @@ export interface AppNotification {
   userId: string | "all";
   title: string;
   message: string;
-  type: "announcement" | "test_series" | "doubt_reply" | "system";
+  type: "announcement" | "doubt_reply" | "system";
   readBy: string[];
   createdAt: string;
 }
@@ -214,14 +163,9 @@ export interface AppSettings {
   tagline: string;
   logoUrl: string;
   splashBannerUrl: string;
-  testSeriesBannerUrl: string;
-  testSeriesTitle: string;
-  testSeriesDescription: string;
-  testSeriesOriginalPrice: number;
-  testSeriesOfferPrice: number;
-  upiId: string;
-  upiQrUrl: string;
   dailyAiLimit: number;
+  dailyGoalTarget?: number;
+  boardExamDate?: string; // ISO YYYY-MM-DD for countdown card
   routinePlannerTitle: string;
   routinePlannerText: string;
   announcementBanner?: string;
@@ -229,7 +173,6 @@ export interface AppSettings {
   aiProviderMode?: "auto" | "groq" | "gemini";
   aiCustomInstruction?: string;
   registrationOpen?: boolean;
-  testSeriesOpen?: boolean;
   maintenanceMode?: boolean;
   maintenanceMessage?: string;
   updatedAt: string;
@@ -242,6 +185,38 @@ export interface ChapterQuestionCounts {
   easy: number;
   medium: number;
   hard: number;
+  latestYear?: number;
+}
+
+export interface NotesFileItem {
+  kind: "file";
+  name: string;
+  displayName: string;
+  path: string;
+  url: string;
+  ext: string;
+  fileType: "pdf" | "image" | "text" | "file";
+  sizeBytes: number;
+  updatedAt: string;
+}
+
+export interface NotesFolderItem {
+  kind: "folder";
+  name: string;
+  path: string;
+  totalFiles: number;
+  pdfCount: number;
+  imageCount: number;
+  children: NotesItem[];
+}
+
+export type NotesItem = NotesFolderItem | NotesFileItem;
+
+export interface NotesManifest {
+  generatedAt: string;
+  totalSubjects: number;
+  totalFiles: number;
+  items: NotesItem[];
 }
 
 export interface DatabaseSchema {
@@ -252,10 +227,6 @@ export interface DatabaseSchema {
   questions: Question[];
   chapterProgress: ChapterProgress[];
   improvementBook: ImprovementItem[];
-  testSeriesFormFields: DynamicFormField[];
-  testSeriesRegistrations: TestSeriesRegistration[];
-  testSeriesPapers: TestSeriesPaper[];
-  testSeriesAttempts: TestSeriesAttempt[];
   doubts: DoubtPost[];
   notifications: AppNotification[];
   aiThreads: AiChatThread[];

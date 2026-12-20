@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       board,
       role: "student",
       accountStatus: "active",
-      testSeriesStatus: "not_applied",
+      targetPercentage: "95%+",
       createdAt: now,
       lastActiveAt: now,
     };

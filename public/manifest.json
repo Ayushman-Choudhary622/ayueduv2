@@ -1,11 +1,11 @@
 {
   "name": "AyuEdu — Class 10 Board Prep",
   "short_name": "AyuEdu",
-  "description": "All-in-one Class 10 Board Exam Preparation PWA with PYQs, Custom Practice, vAyu AI Doubt Solver, Test Series & Community Forum.",
+  "description": "All-in-one Class 10 Board Exam Preparation PWA with 8,538 PYQs, Custom Practice, vAyu AI Tutor, Short Notes & Community Doubt Forum.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1936",
-  "theme_color": "#1d4ed8",
+  "background_color": "#f5f8fc",
+  "theme_color": "#2563eb",
   "orientation": "portrait-primary",
   "icons": [
     {

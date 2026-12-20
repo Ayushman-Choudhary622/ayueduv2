@@ -94,8 +94,31 @@ export async function updateDb<T>(mutator: (db: DatabaseSchema) => T | Promise<T
   let result!: T;
 
   const nextLock = prevLock.then(async () => {
-    const current = await readDb(true);
-    const snapshotBefore = structuredClone(current);
+    const current = await readDb(false);
+    // Avoid cloning all 8,538 questions on every write — shallow-clone top-level arrays/settings only
+    const snapshotBefore: DatabaseSchema = {
+      ...current,
+      settings: { ...current.settings },
+      users: current.users.map((u) => ({ ...u })),
+      subjects: current.subjects.slice(),
+      chapters: current.chapters.slice(),
+      questions: current.questions.slice(),
+      chapterProgress: current.chapterProgress.map((p) => ({
+        ...p,
+        solvedIds: p.solvedIds.slice(),
+        correctIds: p.correctIds.slice(),
+        wrongIds: p.wrongIds.slice(),
+      })),
+      improvementBook: current.improvementBook.map((i) => ({ ...i })),
+      doubts: current.doubts.map((d) => ({
+        ...d,
+        upvotes: d.upvotes.slice(),
+        replies: d.replies.map((r) => ({ ...r, upvotes: r.upvotes.slice() })),
+      })),
+      notifications: current.notifications.map((n) => ({ ...n, readBy: n.readBy.slice() })),
+      aiThreads: current.aiThreads.map((t) => ({ ...t, messages: t.messages.slice() })),
+      aiUsage: current.aiUsage.map((u) => ({ ...u })),
+    };
     result = await mutator(current);
     globalThis.__ayueduDbCache = current;
     globalThis.__ayueduDbFetchedAt = Date.now();
@@ -133,7 +156,7 @@ export function sanitizeUser(user: UserProfile): SafeUser {
     role: user.role,
     avatarUrl: user.avatarUrl,
     accountStatus: user.accountStatus,
-    testSeriesStatus: user.testSeriesStatus,
+    targetPercentage: user.targetPercentage || "95%+",
     bonusAiCredits: user.bonusAiCredits ?? 0,
     createdAt: user.createdAt,
     lastActiveAt: user.lastActiveAt,

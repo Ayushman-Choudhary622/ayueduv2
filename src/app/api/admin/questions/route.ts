@@ -34,7 +34,6 @@ export async function GET(request: Request) {
 
   const db = await readDb();
   const filtered = db.questions
-    .filter((q) => q.source !== "test_series")
     .filter((q) => (subjectId === "ALL" ? true : q.subjectId === subjectId))
     .filter((q) => (chapterId === "ALL" ? true : q.chapterId === chapterId))
     .filter((q) => (typeFilter === "ALL" ? true : q.type === typeFilter))
@@ -85,7 +84,6 @@ export async function POST(request: Request) {
       const deleted = await updateDb((draft) => {
         const before = draft.questions.length;
         draft.questions = draft.questions.filter((q) => {
-          if (q.source === "test_series") return true; // keep test series papers safe
           if (subjectId && subjectId !== "ALL" && q.subjectId !== subjectId) return true;
           if (chapterId && chapterId !== "ALL" && q.chapterId !== chapterId) return true;
           if (typeFilter && typeFilter !== "ALL" && q.type !== typeFilter) return true;
@@ -99,12 +97,11 @@ export async function POST(request: Request) {
     if (body.kind === "bulk_move_questions" && Array.isArray(body.ids) && body.subjectId && body.chapterId) {
       const idSet = new Set((body.ids as unknown[]).map((x) => String(x)));
       await updateDb((draft) => {
-        for (const q of draft.questions) {
-          if (idSet.has(q.id)) {
-            q.subjectId = String(body.subjectId);
-            q.chapterId = String(body.chapterId);
-          }
-        }
+        draft.questions = draft.questions.map((q) =>
+          idSet.has(q.id)
+            ? { ...q, subjectId: String(body.subjectId), chapterId: String(body.chapterId) }
+            : q
+        );
       });
       return NextResponse.json({ ok: true });
     }
@@ -210,15 +207,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ chapter }, { status: 201 });
     }
 
-    // 3. Bulk CSV/Excel Import (PYQs, Custom Practice, or Test Series Papers)
+    // 3. Bulk CSV/Excel Import (PYQs or Custom Practice)
     if (body.kind === "bulk_import" && Array.isArray(body.rows)) {
-      const targetSource: QuestionSource =
-        body.targetSource === "custom"
-          ? "custom"
-          : body.targetSource === "test_series"
-          ? "test_series"
-          : "pyq";
-      const paperNumber = body.paperNumber === 2 ? 2 : 1;
+      const targetSource: QuestionSource = body.targetSource === "custom" ? "custom" : "pyq";
 
       const summary = await updateDb((draft) => {
         let importedCount = 0;
@@ -228,7 +219,7 @@ export async function POST(request: Request) {
           const questionText = String(row.question_text || row.questionText || "").trim();
           if (!questionText) continue;
 
-          const rawSubject = String(row.subject || "Mathematics").trim();
+          const rawSubject = String(row.subject || "Mathematics Standard").trim();
           const rawChapter = String(row.chapter || "General Chapter").trim();
 
           // Match or auto-create subject
@@ -287,7 +278,6 @@ export async function POST(request: Request) {
             type,
             difficulty,
             source: targetSource,
-            paperNumber: targetSource === "test_series" ? paperNumber : undefined,
             questionText,
             imageUrl: row.image_url ? String(row.image_url).trim() : undefined,
             optionA: row.option_a ? String(row.option_a).trim() : undefined,
@@ -299,16 +289,7 @@ export async function POST(request: Request) {
             createdAt: now,
           };
 
-          if (targetSource === "test_series") {
-            const paper = draft.testSeriesPapers.find((p) => p.paperNumber === paperNumber);
-            if (paper) {
-              paper.questions.push(q);
-              paper.totalMarks = paper.questions.reduce((s, item) => s + item.marks, 0);
-              paper.updatedAt = now;
-            }
-          } else {
-            draft.questions.unshift(q);
-          }
+          draft.questions.unshift(q);
           importedCount += 1;
         }
         return { importedCount };
@@ -410,8 +391,9 @@ export async function PATCH(request: Request) {
     }
 
     const updated = await updateDb((draft) => {
-      const q = draft.questions.find((item) => item.id === body.id);
-      if (!q) return null;
+      const idx = draft.questions.findIndex((item) => item.id === body.id);
+      if (idx < 0) return null;
+      const q = { ...draft.questions[idx] };
       if (body.subjectId) q.subjectId = String(body.subjectId);
       if (body.chapterId) q.chapterId = String(body.chapterId);
       if (body.year !== undefined || body.yearLabel !== undefined) {
@@ -430,6 +412,7 @@ export async function PATCH(request: Request) {
       if (body.optionD !== undefined) q.optionD = String(body.optionD);
       if (body.correctAnswer !== undefined) q.correctAnswer = String(body.correctAnswer);
       if (body.explanation !== undefined) q.explanation = String(body.explanation);
+      draft.questions[idx] = q;
       return q;
     });
 

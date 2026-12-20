@@ -148,3 +148,79 @@ export async function flushProgressSync(): Promise<void> {
     // Retry on next interaction
   }
 }
+
+// ==============================================================================
+// Study Streak & Today's Goal Local Tracker
+// ==============================================================================
+export interface DailyStudyStats {
+  streakDays: number;
+  todayCount: number;
+  todayDate: string;
+  solvedTodayIds: string[];
+}
+
+function getTodayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getYesterdayIso(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export function getDailyStudyStats(userId: string): DailyStudyStats {
+  const today = getTodayIso();
+  if (typeof window === "undefined") {
+    return { streakDays: 0, todayCount: 0, todayDate: today, solvedTodayIds: [] };
+  }
+  try {
+    const raw = localStorage.getItem(`${CACHE_PREFIX}streak_${userId}`);
+    if (!raw) {
+      return { streakDays: 0, todayCount: 0, todayDate: today, solvedTodayIds: [] };
+    }
+    const parsed = JSON.parse(raw) as DailyStudyStats & { lastActiveDate?: string };
+    if (parsed.todayDate === today) {
+      return {
+        streakDays: Math.max(1, parsed.streakDays || 1),
+        todayCount: parsed.solvedTodayIds?.length || parsed.todayCount || 0,
+        todayDate: today,
+        solvedTodayIds: parsed.solvedTodayIds || [],
+      };
+    }
+    const alive = parsed.todayDate === getYesterdayIso() || parsed.lastActiveDate === getYesterdayIso();
+    return {
+      streakDays: alive ? Math.max(0, parsed.streakDays || 0) : 0,
+      todayCount: 0,
+      todayDate: today,
+      solvedTodayIds: [],
+    };
+  } catch {
+    return { streakDays: 0, todayCount: 0, todayDate: today, solvedTodayIds: [] };
+  }
+}
+
+export function recordDailyQuestionSolved(userId: string, questionId: string): DailyStudyStats {
+  const today = getTodayIso();
+  const prev = getDailyStudyStats(userId);
+  const nextIds = prev.solvedTodayIds.includes(questionId)
+    ? prev.solvedTodayIds
+    : [...prev.solvedTodayIds, questionId];
+  const nextStreak = prev.todayCount === 0 ? Math.max(1, prev.streakDays + 1) : Math.max(1, prev.streakDays);
+
+  const next: DailyStudyStats = {
+    streakDays: nextStreak,
+    todayCount: nextIds.length,
+    todayDate: today,
+    solvedTodayIds: nextIds,
+  };
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(`${CACHE_PREFIX}streak_${userId}`, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+  return next;
+}

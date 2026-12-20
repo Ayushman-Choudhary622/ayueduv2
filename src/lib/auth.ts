@@ -79,7 +79,7 @@ export async function getAuthenticatedUser(): Promise<{
       board: payload.board || "CBSE",
       role: payload.role === "admin" ? "admin" : "student",
       accountStatus: "active",
-      testSeriesStatus: "not_applied",
+      targetPercentage: "95%+",
       createdAt: now,
       lastActiveAt: now,
     };

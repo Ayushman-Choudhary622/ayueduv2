@@ -54,11 +54,11 @@ export function SplashIntro({
           {settings.appName || "AyuEdu"}
         </h1>
         <p className="mt-2 text-sm text-sky-100/80 max-w-xs">
-          {settings.tagline || "PYQs, AI Vision Tutor & Board Test Series"}
+          {settings.tagline || "PYQs, AI Vision Tutor & High-Yield Short Notes"}
         </p>
 
         <div className="mt-7 flex items-center gap-2 text-[11px] font-semibold text-sky-200/80">
-          {["PYQs", "vAyu AI", "Test Series", "Doubts"].map((tag) => (
+          {["PYQs", "vAyu AI", "Notes", "Doubts"].map((tag) => (
             <span
               key={tag}
               className="rounded-full bg-white/10 px-2.5 py-1 border border-white/10"

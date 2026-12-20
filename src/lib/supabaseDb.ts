@@ -9,13 +9,9 @@ import type {
   DatabaseSchema,
   DoubtPost,
   DoubtReply,
-  DynamicFormField,
   ImprovementItem,
   Question,
   Subject,
-  TestSeriesAttempt,
-  TestSeriesPaper,
-  TestSeriesRegistration,
   UserProfile,
 } from "@/types";
 import { createInitialSeedData } from "./seedData";
@@ -31,7 +27,7 @@ function mapProfileFromRow(r: Record<string, unknown>): UserProfile {
     role: r.role === "admin" ? "admin" : "student",
     avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
     accountStatus: (r.account_status as UserProfile["accountStatus"]) || "active",
-    testSeriesStatus: (r.test_series_status as UserProfile["testSeriesStatus"]) || "not_applied",
+    targetPercentage: r.target_percentage ? String(r.target_percentage) : "95%+",
     bonusAiCredits: Number(r.bonus_ai_credits || 0),
     createdAt: String(r.created_at || new Date().toISOString()),
     lastActiveAt: String(r.last_active_at || new Date().toISOString()),
@@ -49,11 +45,17 @@ function mapProfileToRow(u: UserProfile) {
     role: u.role,
     avatar_url: u.avatarUrl ?? null,
     account_status: u.accountStatus,
-    test_series_status: u.testSeriesStatus,
+    target_percentage: u.targetPercentage ?? "95%+",
     bonus_ai_credits: u.bonusAiCredits ?? 0,
     created_at: u.createdAt,
     last_active_at: u.lastActiveAt,
   };
+}
+
+function sanitizeLegacyProfileRow(row: Record<string, unknown>) {
+  const copy = { ...row };
+  delete copy.target_percentage;
+  return copy;
 }
 
 function mapSettingsFromRow(r: Record<string, unknown>, fallback: AppSettings): AppSettings {
@@ -62,24 +64,19 @@ function mapSettingsFromRow(r: Record<string, unknown>, fallback: AppSettings): 
     tagline: String(r.tagline ?? fallback.tagline),
     logoUrl: String(r.logo_url ?? fallback.logoUrl),
     splashBannerUrl: String(r.splash_banner_url ?? fallback.splashBannerUrl),
-    testSeriesBannerUrl: String(r.test_series_banner_url ?? fallback.testSeriesBannerUrl),
-    testSeriesTitle: String(r.test_series_title ?? fallback.testSeriesTitle),
-    testSeriesDescription: String(r.test_series_description ?? fallback.testSeriesDescription),
-    testSeriesOriginalPrice: Number(r.test_series_original_price ?? fallback.testSeriesOriginalPrice),
-    testSeriesOfferPrice: Number(r.test_series_offer_price ?? fallback.testSeriesOfferPrice),
-    upiId: String(r.upi_id ?? fallback.upiId),
-    upiQrUrl: String(r.upi_qr_url ?? fallback.upiQrUrl),
     dailyAiLimit: Number(r.daily_ai_limit ?? fallback.dailyAiLimit),
+    dailyGoalTarget: Number(r.daily_goal_target ?? fallback.dailyGoalTarget ?? 10),
+    boardExamDate: r.board_exam_date ? String(r.board_exam_date) : fallback.boardExamDate,
     routinePlannerTitle: String(r.routine_planner_title ?? fallback.routinePlannerTitle),
     routinePlannerText: String(r.routine_planner_text ?? fallback.routinePlannerText),
-    announcementBanner: r.announcement_banner !== undefined && r.announcement_banner !== null
-      ? String(r.announcement_banner)
-      : fallback.announcementBanner,
+    announcementBanner:
+      r.announcement_banner !== undefined && r.announcement_banner !== null
+        ? String(r.announcement_banner)
+        : fallback.announcementBanner,
     aiEnabled: r.ai_enabled !== undefined ? Boolean(r.ai_enabled) : true,
     aiProviderMode: (r.ai_provider_mode as AppSettings["aiProviderMode"]) || "auto",
     aiCustomInstruction: r.ai_custom_instruction ? String(r.ai_custom_instruction) : "",
     registrationOpen: r.registration_open !== undefined ? Boolean(r.registration_open) : true,
-    testSeriesOpen: r.test_series_open !== undefined ? Boolean(r.test_series_open) : true,
     maintenanceMode: r.maintenance_mode !== undefined ? Boolean(r.maintenance_mode) : false,
     maintenanceMessage: r.maintenance_message
       ? String(r.maintenance_message)
@@ -95,14 +92,9 @@ function mapSettingsToRow(s: AppSettings) {
     tagline: s.tagline,
     logo_url: s.logoUrl,
     splash_banner_url: s.splashBannerUrl,
-    test_series_banner_url: s.testSeriesBannerUrl,
-    test_series_title: s.testSeriesTitle,
-    test_series_description: s.testSeriesDescription,
-    test_series_original_price: s.testSeriesOriginalPrice,
-    test_series_offer_price: s.testSeriesOfferPrice,
-    upi_id: s.upiId,
-    upi_qr_url: s.upiQrUrl,
     daily_ai_limit: s.dailyAiLimit,
+    daily_goal_target: s.dailyGoalTarget ?? 10,
+    board_exam_date: s.boardExamDate ?? "2027-02-15",
     routine_planner_title: s.routinePlannerTitle,
     routine_planner_text: s.routinePlannerText,
     announcement_banner: s.announcementBanner ?? null,
@@ -110,11 +102,17 @@ function mapSettingsToRow(s: AppSettings) {
     ai_provider_mode: s.aiProviderMode ?? "auto",
     ai_custom_instruction: s.aiCustomInstruction ?? "",
     registration_open: s.registrationOpen ?? true,
-    test_series_open: s.testSeriesOpen ?? true,
     maintenance_mode: s.maintenanceMode ?? false,
     maintenance_message: s.maintenanceMessage ?? "",
     updated_at: s.updatedAt,
   };
+}
+
+function sanitizeLegacySettingsRow(row: Record<string, unknown>) {
+  const copy = { ...row };
+  delete copy.daily_goal_target;
+  delete copy.board_exam_date;
+  return copy;
 }
 
 function mapSubjectToRow(s: Subject) {
@@ -150,8 +148,7 @@ function mapQuestionFromRow(r: Record<string, unknown>): Question {
     marks: Number(r.marks || 1),
     type: r.type === "Subjective" ? "Subjective" : "MCQ",
     difficulty: (r.difficulty as Question["difficulty"]) || "Medium",
-    source: (r.source as Question["source"]) || "pyq",
-    paperNumber: r.paper_number ? Number(r.paper_number) : undefined,
+    source: r.source === "custom" ? "custom" : "pyq",
     questionText: String(r.question_text || ""),
     imageUrl: r.image_url ? String(r.image_url) : undefined,
     optionA: r.option_a ? String(r.option_a) : undefined,
@@ -174,8 +171,7 @@ function mapQuestionToRow(q: Question) {
     marks: q.marks,
     type: q.type,
     difficulty: q.difficulty,
-    source: q.source,
-    paper_number: q.paperNumber ?? null,
+    source: q.source === "custom" ? "custom" : "pyq",
     question_text: q.questionText,
     image_url: q.imageUrl ?? null,
     option_a: q.optionA ?? null,
@@ -214,9 +210,7 @@ async function fetchAllQuestionsFromSupabase(supabase: SupabaseClient) {
     }
     const batch = (data || []) as Record<string, unknown>[];
     allRows.push(...batch);
-    if (batch.length < pageSize) {
-      break;
-    }
+    if (batch.length < pageSize) break;
     from += pageSize;
   }
 
@@ -235,10 +229,6 @@ export async function loadFullDbFromSupabase(
       questionsRes,
       progressRes,
       impRes,
-      ffRes,
-      regRes,
-      papersRes,
-      attRes,
       doubtsRes,
       repliesRes,
       notifRes,
@@ -252,10 +242,6 @@ export async function loadFullDbFromSupabase(
       fetchAllQuestionsFromSupabase(supabase),
       supabase.from("chapter_progress").select("*"),
       supabase.from("improvement_book").select("*"),
-      supabase.from("test_series_form_fields").select("*"),
-      supabase.from("test_series_registrations").select("*"),
-      supabase.from("test_series_papers").select("*"),
-      supabase.from("test_series_attempts").select("*"),
       supabase.from("doubts").select("*"),
       supabase.from("doubt_replies").select("*"),
       supabase.from("notifications").select("*"),
@@ -273,7 +259,6 @@ export async function loadFullDbFromSupabase(
       return { db: null, error: firstErr.message };
     }
 
-    // Auto-seed Supabase on first launch if empty
     if ((profilesRes.data?.length || 0) === 0 && (subjectsRes.data?.length || 0) === 0) {
       const seeded = createInitialSeedData();
       await seedSupabaseDb(supabase, seeded);
@@ -333,63 +318,6 @@ export async function loadFullDbFromSupabase(
       })
     );
 
-    const testSeriesFormFields: DynamicFormField[] = (ffRes.data || []).map(
-      (r: Record<string, unknown>) => ({
-        id: String(r.id),
-        label: String(r.label),
-        name: String(r.name),
-        type: (r.type as DynamicFormField["type"]) || "text",
-        placeholder: r.placeholder ? String(r.placeholder) : undefined,
-        required: Boolean(r.required),
-        options: Array.isArray(r.options) ? (r.options as string[]) : undefined,
-        orderIndex: Number(r.order_index || 0),
-      })
-    );
-
-    const testSeriesRegistrations: TestSeriesRegistration[] = (regRes.data || []).map(
-      (r: Record<string, unknown>) => ({
-        id: String(r.id),
-        userId: String(r.user_id),
-        userName: String(r.user_name),
-        userEmail: String(r.user_email),
-        userPhone: String(r.user_phone),
-        formData: (r.form_data as Record<string, string>) || {},
-        utrNumber: String(r.utr_number),
-        screenshotUrl: r.screenshot_url ? String(r.screenshot_url) : undefined,
-        status: (r.status as TestSeriesRegistration["status"]) || "pending",
-        rejectionReason: r.rejection_reason ? String(r.rejection_reason) : undefined,
-        submittedAt: String(r.submitted_at || new Date().toISOString()),
-        reviewedAt: r.reviewed_at ? String(r.reviewed_at) : undefined,
-      })
-    );
-
-    const testSeriesPapers: TestSeriesPaper[] = (papersRes.data || []).map(
-      (r: Record<string, unknown>) => ({
-        id: String(r.id),
-        paperNumber: Number(r.paper_number) === 2 ? 2 : 1,
-        title: String(r.title),
-        subtitle: String(r.subtitle || ""),
-        durationMinutes: Number(r.duration_minutes || 60),
-        totalMarks: Number(r.total_marks || 10),
-        instructions: String(r.instructions || ""),
-        questions: Array.isArray(r.questions) ? (r.questions as Question[]) : [],
-        updatedAt: String(r.updated_at || new Date().toISOString()),
-      })
-    );
-
-    const testSeriesAttempts: TestSeriesAttempt[] = (attRes.data || []).map(
-      (r: Record<string, unknown>) => ({
-        id: String(r.id),
-        userId: String(r.user_id),
-        paperId: String(r.paper_id),
-        paperNumber: Number(r.paper_number || 1),
-        answers: (r.answers as Record<string, string>) || {},
-        score: Number(r.score || 0),
-        totalMarks: Number(r.total_marks || 0),
-        submittedAt: String(r.submitted_at || new Date().toISOString()),
-      })
-    );
-
     const allReplies: DoubtReply[] = (repliesRes.data || []).map(
       (r: Record<string, unknown>) => ({
         id: String(r.id),
@@ -427,7 +355,8 @@ export async function loadFullDbFromSupabase(
         userId: String(r.user_id),
         title: String(r.title),
         message: String(r.message),
-        type: (r.type as AppNotification["type"]) || "announcement",
+        type:
+          r.type === "doubt_reply" || r.type === "system" ? r.type : "announcement",
         readBy: Array.isArray(r.read_by) ? (r.read_by as string[]) : [],
         createdAt: String(r.created_at || new Date().toISOString()),
       })
@@ -460,10 +389,6 @@ export async function loadFullDbFromSupabase(
         questions,
         chapterProgress,
         improvementBook,
-        testSeriesFormFields,
-        testSeriesRegistrations,
-        testSeriesPapers,
-        testSeriesAttempts,
         doubts,
         notifications,
         aiThreads,
@@ -475,6 +400,47 @@ export async function loadFullDbFromSupabase(
   }
 }
 
+async function upsertBatchWithFallback(
+  supabase: SupabaseClient,
+  table: string,
+  batch: Record<string, unknown>[]
+) {
+  const { error } = await supabase.from(table).upsert(batch);
+  if (!error) return;
+
+  if (
+    table === "questions" &&
+    (error.message.includes("year_label") || error.message.includes("invalid input syntax for type integer"))
+  ) {
+    const { error: retryErr } = await supabase
+      .from(table)
+      .upsert(batch.map(sanitizeLegacyQuestionRow));
+    if (retryErr) throw new Error(`Upsert failed on ${table}: ${retryErr.message}`);
+    return;
+  }
+
+  if (table === "profiles" && error.message.includes("target_percentage")) {
+    const { error: retryErr } = await supabase
+      .from(table)
+      .upsert(batch.map(sanitizeLegacyProfileRow));
+    if (retryErr) throw new Error(`Upsert failed on ${table}: ${retryErr.message}`);
+    return;
+  }
+
+  if (
+    table === "app_settings" &&
+    (error.message.includes("daily_goal_target") || error.message.includes("board_exam_date"))
+  ) {
+    const { error: retryErr } = await supabase
+      .from(table)
+      .upsert(batch.map(sanitizeLegacySettingsRow));
+    if (retryErr) throw new Error(`Upsert failed on ${table}: ${retryErr.message}`);
+    return;
+  }
+
+  throw new Error(`Upsert failed on ${table}: ${error.message}`);
+}
+
 async function syncTableByIds<T extends { id: string }>(
   supabase: SupabaseClient,
   table: string,
@@ -482,6 +448,10 @@ async function syncTableByIds<T extends { id: string }>(
   nextItems: T[],
   mapper: (item: T) => Record<string, unknown>
 ) {
+  if (prevItems.length === nextItems.length && prevItems.every((item, i) => item === nextItems[i])) {
+    return;
+  }
+
   const prevJson = new Map(prevItems.map((i) => [i.id, JSON.stringify(i)]));
   const nextIds = new Set(nextItems.map((i) => i.id));
 
@@ -498,20 +468,7 @@ async function syncTableByIds<T extends { id: string }>(
   if (changed.length > 0) {
     const batchSize = table === "questions" ? 250 : 100;
     for (let i = 0; i < changed.length; i += batchSize) {
-      const batch = changed.slice(i, i + batchSize).map(mapper);
-      const { error } = await supabase.from(table).upsert(batch);
-      if (error) {
-        if (
-          table === "questions" &&
-          (error.message.includes("year_label") || error.message.includes("invalid input syntax for type integer"))
-        ) {
-          const fallbackBatch = batch.map(sanitizeLegacyQuestionRow);
-          const { error: retryErr } = await supabase.from(table).upsert(fallbackBatch);
-          if (retryErr) throw new Error(`Upsert failed on ${table}: ${retryErr.message}`);
-        } else {
-          throw new Error(`Upsert failed on ${table}: ${error.message}`);
-        }
-      }
+      await upsertBatchWithFallback(supabase, table, changed.slice(i, i + batchSize).map(mapper));
     }
   }
 }
@@ -523,60 +480,20 @@ async function upsertInBatches(
   batchSize = 250
 ) {
   for (let i = 0; i < rows.length; i += batchSize) {
-    const batch = rows.slice(i, i + batchSize);
-    const { error } = await supabase.from(table).upsert(batch);
-    if (error) {
-      if (
-        table === "questions" &&
-        (error.message.includes("year_label") || error.message.includes("invalid input syntax for type integer"))
-      ) {
-        const fallbackBatch = batch.map(sanitizeLegacyQuestionRow);
-        const { error: retryErr } = await supabase.from(table).upsert(fallbackBatch);
-        if (retryErr) throw new Error(`Seed upsert failed on ${table}: ${retryErr.message}`);
-      } else {
-        throw new Error(`Seed upsert failed on ${table}: ${error.message}`);
-      }
-    }
+    await upsertBatchWithFallback(supabase, table, rows.slice(i, i + batchSize));
   }
 }
 
 export async function seedSupabaseDb(supabase: SupabaseClient, db: DatabaseSchema) {
-  await supabase.from("app_settings").upsert(mapSettingsToRow(db.settings));
+  await upsertBatchWithFallback(supabase, "app_settings", [mapSettingsToRow(db.settings)]);
   if (db.users.length) await upsertInBatches(supabase, "profiles", db.users.map(mapProfileToRow));
   if (db.subjects.length) await upsertInBatches(supabase, "subjects", db.subjects.map(mapSubjectToRow));
   if (db.chapters.length) await upsertInBatches(supabase, "chapters", db.chapters.map(mapChapterToRow));
   if (db.questions.length) await upsertInBatches(supabase, "questions", db.questions.map(mapQuestionToRow));
-  if (db.testSeriesFormFields.length) {
-    await supabase.from("test_series_form_fields").upsert(
-      db.testSeriesFormFields.map((f) => ({
-        id: f.id,
-        label: f.label,
-        name: f.name,
-        type: f.type,
-        placeholder: f.placeholder ?? null,
-        required: f.required,
-        options: f.options ?? null,
-        order_index: f.orderIndex,
-      }))
-    );
-  }
-  if (db.testSeriesPapers.length) {
-    await supabase.from("test_series_papers").upsert(
-      db.testSeriesPapers.map((p) => ({
-        id: p.id,
-        paper_number: p.paperNumber,
-        title: p.title,
-        subtitle: p.subtitle,
-        duration_minutes: p.durationMinutes,
-        total_marks: p.totalMarks,
-        instructions: p.instructions,
-        questions: p.questions,
-        updated_at: p.updatedAt,
-      }))
-    );
-  }
   if (db.doubts.length) {
-    await supabase.from("doubts").upsert(
+    await upsertInBatches(
+      supabase,
+      "doubts",
       db.doubts.map((d) => ({
         id: d.id,
         author_id: d.authorId,
@@ -593,7 +510,9 @@ export async function seedSupabaseDb(supabase: SupabaseClient, db: DatabaseSchem
     );
     const replies = db.doubts.flatMap((d) => d.replies);
     if (replies.length) {
-      await supabase.from("doubt_replies").upsert(
+      await upsertInBatches(
+        supabase,
+        "doubt_replies",
         replies.map((r) => ({
           id: r.id,
           doubt_id: r.doubtId,
@@ -611,7 +530,9 @@ export async function seedSupabaseDb(supabase: SupabaseClient, db: DatabaseSchem
     }
   }
   if (db.notifications.length) {
-    await supabase.from("notifications").upsert(
+    await upsertInBatches(
+      supabase,
+      "notifications",
       db.notifications.map((n) => ({
         id: n.id,
         user_id: n.userId,
@@ -631,7 +552,7 @@ export async function syncDiffToSupabase(
   next: DatabaseSchema
 ) {
   if (JSON.stringify(prev.settings) !== JSON.stringify(next.settings)) {
-    await supabase.from("app_settings").upsert(mapSettingsToRow(next.settings));
+    await upsertBatchWithFallback(supabase, "app_settings", [mapSettingsToRow(next.settings)]);
   }
 
   await syncTableByIds(supabase, "profiles", prev.users, next.users, mapProfileToRow);
@@ -639,7 +560,6 @@ export async function syncDiffToSupabase(
   await syncTableByIds(supabase, "chapters", prev.chapters, next.chapters, mapChapterToRow);
   await syncTableByIds(supabase, "questions", prev.questions, next.questions, mapQuestionToRow);
 
-  // Chapter Progress (composite key user_id + chapter_id)
   const prevProg = new Map(prev.chapterProgress.map((p) => [`${p.userId}:${p.chapterId}`, JSON.stringify(p)]));
   const changedProg = next.chapterProgress.filter(
     (p) => prevProg.get(`${p.userId}:${p.chapterId}`) !== JSON.stringify(p)
@@ -667,73 +587,6 @@ export async function syncDiffToSupabase(
     added_at: i.addedAt,
     updated_at: i.updatedAt,
   }));
-
-  await syncTableByIds(
-    supabase,
-    "test_series_form_fields",
-    prev.testSeriesFormFields,
-    next.testSeriesFormFields,
-    (f) => ({
-      id: f.id,
-      label: f.label,
-      name: f.name,
-      type: f.type,
-      placeholder: f.placeholder ?? null,
-      required: f.required,
-      options: f.options ?? null,
-      order_index: f.orderIndex,
-    })
-  );
-
-  await syncTableByIds(
-    supabase,
-    "test_series_registrations",
-    prev.testSeriesRegistrations,
-    next.testSeriesRegistrations,
-    (r) => ({
-      id: r.id,
-      user_id: r.userId,
-      user_name: r.userName,
-      user_email: r.userEmail,
-      user_phone: r.userPhone,
-      form_data: r.formData,
-      utr_number: r.utrNumber,
-      screenshot_url: r.screenshotUrl ?? null,
-      status: r.status,
-      rejection_reason: r.rejectionReason ?? null,
-      submitted_at: r.submittedAt,
-      reviewed_at: r.reviewedAt ?? null,
-    })
-  );
-
-  await syncTableByIds(supabase, "test_series_papers", prev.testSeriesPapers, next.testSeriesPapers, (p) => ({
-    id: p.id,
-    paper_number: p.paperNumber,
-    title: p.title,
-    subtitle: p.subtitle,
-    duration_minutes: p.durationMinutes,
-    total_marks: p.totalMarks,
-    instructions: p.instructions,
-    questions: p.questions,
-    updated_at: p.updatedAt,
-  }));
-
-  await syncTableByIds(
-    supabase,
-    "test_series_attempts",
-    prev.testSeriesAttempts,
-    next.testSeriesAttempts,
-    (a) => ({
-      id: a.id,
-      user_id: a.userId,
-      paper_id: a.paperId,
-      paper_number: a.paperNumber,
-      answers: a.answers,
-      score: a.score,
-      total_marks: a.totalMarks,
-      submitted_at: a.submittedAt,
-    })
-  );
 
   await syncTableByIds(supabase, "doubts", prev.doubts, next.doubts, (d) => ({
     id: d.id,

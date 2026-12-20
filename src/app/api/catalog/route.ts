@@ -14,9 +14,8 @@ export async function GET(request: Request) {
   const chapterId = searchParams.get("chapterId");
 
   const db = await readDb();
-  const catalogQuestions = db.questions.filter((q) => q.source !== "test_series");
+  const catalogQuestions = db.questions;
 
-  // Fast on-demand subject or chapter question fetch (keeps payloads < 2.5 MB on Vercel)
   if (subjectId) {
     return NextResponse.json({
       subjectId,
@@ -46,10 +45,12 @@ export async function GET(request: Request) {
         easy: 0,
         medium: 0,
         hard: 0,
+        latestYear: q.year,
       };
     }
     const c = chapterCounts[q.chapterId];
     c.total += 1;
+    if (q.year > (c.latestYear || 0)) c.latestYear = q.year;
     if (q.type === "MCQ") c.mcq += 1;
     else c.subjective += 1;
     if (q.difficulty === "Easy") c.easy += 1;

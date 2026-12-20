@@ -54,27 +54,35 @@ export async function POST(request: Request) {
       if (uploaded) storedImageUrl = uploaded;
     }
 
-    // Automatically trigger vAyu AI to post a pinned, verified initial solution!
-    const aiResult = await askVayuAi({
-      prompt: `Student Doubt Title: ${title}\nDetails: ${description}\nProvide a clear, verified Class 10 Board-exam solution.`,
-      imageDataUrl: rawImage,
-      subject,
-    });
+    const db = await readDb();
+    const aiEnabled = db.settings.aiEnabled !== false;
 
     const now = new Date().toISOString();
     const doubtId = generateId("doubt");
 
-    const aiReply: DoubtReply = {
-      id: generateId("reply-ai"),
-      doubtId,
-      authorId: "vayu-ai",
-      authorName: "vAyu AI (Verified Tutor)",
-      isAi: true,
-      isPinned: true,
-      content: aiResult.text,
-      upvotes: [],
-      createdAt: new Date(Date.now() + 50).toISOString(),
-    };
+    const replies: DoubtReply[] = [];
+    if (aiEnabled) {
+      // Automatically trigger vAyu AI respecting Admin CMS provider/custom instructions
+      const aiResult = await askVayuAi({
+        prompt: `Student Doubt Title: ${title}\nDetails: ${description}\nProvide a clear, verified Class 10 Board-exam solution.`,
+        imageDataUrl: rawImage,
+        subject,
+        providerMode: db.settings.aiProviderMode,
+        customInstruction: db.settings.aiCustomInstruction,
+      });
+
+      replies.push({
+        id: generateId("reply-ai"),
+        doubtId,
+        authorId: "vayu-ai",
+        authorName: "vAyu AI (Verified Tutor)",
+        isAi: true,
+        isPinned: true,
+        content: aiResult.text,
+        upvotes: [],
+        createdAt: new Date(Date.now() + 50).toISOString(),
+      });
+    }
 
     const newDoubt: DoubtPost = {
       id: doubtId,
@@ -87,21 +95,23 @@ export async function POST(request: Request) {
       imageUrl: storedImageUrl,
       isPinned: false,
       upvotes: [user.id],
-      replies: [aiReply],
+      replies,
       createdAt: now,
     };
 
     await updateDb((draft) => {
       draft.doubts.unshift(newDoubt);
-      draft.notifications.unshift({
-        id: generateId("notif"),
-        userId: user.id,
-        title: "vAyu AI replied to your doubt!",
-        message: `vAyu AI posted a verified solution on "${title.slice(0, 50)}"`,
-        type: "doubt_reply",
-        readBy: [],
-        createdAt: now,
-      });
+      if (aiEnabled) {
+        draft.notifications.unshift({
+          id: generateId("notif"),
+          userId: user.id,
+          title: "vAyu AI replied to your doubt!",
+          message: `vAyu AI posted a verified solution on "${title.slice(0, 50)}"`,
+          type: "doubt_reply",
+          readBy: [],
+          createdAt: now,
+        });
+      }
     });
 
     return NextResponse.json({ doubt: newDoubt }, { status: 201 });

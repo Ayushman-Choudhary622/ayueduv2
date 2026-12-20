@@ -4,9 +4,10 @@
   "description": "AyuEdu Class 10 Board Exam Preparation PWA",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/build-notes-manifest.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "notes:manifest": "node scripts/build-notes-manifest.mjs"
   },
   "keywords": [],
   "author": "",

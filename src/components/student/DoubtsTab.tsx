@@ -16,8 +16,19 @@ import {
 import type { DoubtPost } from "@/types";
 import { compressImageToUnder200KB, formatBytesKB } from "@/lib/imageCompression";
 import { MarkdownLite } from "@/components/MarkdownLite";
+import { triggerHaptic } from "@/lib/haptics";
+import { useToast } from "@/components/ToastProvider";
 
-const SUBJECT_FILTERS = ["All", "Mathematics", "Science", "SST", "English", "Sanskrit", "AI"];
+const SUBJECT_FILTERS = [
+  "All",
+  "Mathematics Standard",
+  "Mathematics Basic",
+  "Science",
+  "Social Science",
+  "English",
+  "Sanskrit",
+  "Artificial Intelligence",
+];
 
 export function DoubtsTab({
   currentUserId,
@@ -28,6 +39,7 @@ export function DoubtsTab({
   selectedDoubtId: string | null;
   onSelectDoubt: (doubtId: string | null, title?: string) => void;
 }) {
+  const { showToast } = useToast();
   const [doubts, setDoubts] = useState<DoubtPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [subjectFilter, setSubjectFilter] = useState("All");
@@ -36,7 +48,7 @@ export function DoubtsTab({
 
   // Ask Doubt form
   const [title, setTitle] = useState("");
-  const [subject, setSubject] = useState("Mathematics");
+  const [subject, setSubject] = useState("Mathematics Standard");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState<string>("");
   const [imgNote, setImgNote] = useState("");
@@ -127,7 +139,12 @@ export function DoubtsTab({
         setImageUrl("");
         setImgNote("");
         setShowAskModal(false);
+        triggerHaptic("success");
+        showToast("Doubt posted! vAyu AI solution added.", "success");
         onSelectDoubt(json.doubt.id, json.doubt.title);
+      } else {
+        showToast(json.error || "Could not post doubt.", "error");
+        triggerHaptic("error");
       }
     } finally {
       setPosting(false);
@@ -486,8 +503,14 @@ export function DoubtsTab({
 
       {/* Doubts Feed */}
       {loading ? (
-        <div className="glass-card rounded-3xl p-8 text-center text-sm text-slate-500">
-          Loading community doubts...
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="glass-card rounded-3xl p-4 space-y-2.5">
+              <div className="h-4 w-24 rounded-full shimmer" />
+              <div className="h-4 w-3/4 rounded shimmer" />
+              <div className="h-3 w-full rounded shimmer" />
+            </div>
+          ))}
         </div>
       ) : filteredDoubts.length === 0 ? (
         <div className="glass-card rounded-3xl p-8 text-center text-sm text-slate-500">

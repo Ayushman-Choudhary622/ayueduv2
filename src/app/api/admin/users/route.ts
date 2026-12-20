@@ -24,8 +24,8 @@ export async function PATCH(request: Request) {
       if (body.accountStatus === "active" || body.accountStatus === "suspended" || body.accountStatus === "terminated") {
         target.accountStatus = body.accountStatus;
       }
-      if (body.testSeriesStatus) {
-        target.testSeriesStatus = body.testSeriesStatus;
+      if (body.targetPercentage !== undefined) {
+        target.targetPercentage = String(body.targetPercentage).trim() || "95%+";
       }
       if (body.bonusAiCredits !== undefined) {
         target.bonusAiCredits = Math.max(0, Number(body.bonusAiCredits || 0));
@@ -72,11 +72,12 @@ export async function DELETE(request: Request) {
     draft.users = draft.users.filter((u) => u.id !== targetId);
     draft.chapterProgress = draft.chapterProgress.filter((p) => p.userId !== targetId);
     draft.improvementBook = draft.improvementBook.filter((i) => i.userId !== targetId);
-    draft.testSeriesRegistrations = draft.testSeriesRegistrations.filter((r) => r.userId !== targetId);
-    draft.testSeriesAttempts = draft.testSeriesAttempts.filter((a) => a.userId !== targetId);
     draft.aiThreads = draft.aiThreads.filter((t) => t.userId !== targetId);
     draft.aiUsage = draft.aiUsage.filter((u) => u.userId !== targetId);
-    draft.doubts = draft.doubts.filter((d) => d.authorId !== targetId);
+    draft.doubts = draft.doubts
+      .filter((d) => d.authorId !== targetId)
+      .map((d) => ({ ...d, replies: d.replies.filter((r) => r.authorId !== targetId) }));
+    draft.notifications = draft.notifications.filter((n) => n.userId !== targetId);
   });
 
   return NextResponse.json({ ok: true });

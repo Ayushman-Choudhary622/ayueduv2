@@ -11,7 +11,7 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
 
-    const imageKeys = ["logoUrl", "splashBannerUrl", "testSeriesBannerUrl", "upiQrUrl"] as const;
+    const imageKeys = ["logoUrl", "splashBannerUrl"] as const;
     for (const key of imageKeys) {
       if (typeof body[key] === "string" && body[key].startsWith("data:image/")) {
         const uploaded = await uploadToSupabaseStorage(body[key], "cms-branding");
@@ -25,14 +25,11 @@ export async function PATCH(request: Request) {
       if (body.tagline !== undefined) s.tagline = String(body.tagline);
       if (body.logoUrl !== undefined) s.logoUrl = String(body.logoUrl);
       if (body.splashBannerUrl !== undefined) s.splashBannerUrl = String(body.splashBannerUrl);
-      if (body.testSeriesBannerUrl !== undefined) s.testSeriesBannerUrl = String(body.testSeriesBannerUrl);
-      if (body.testSeriesTitle !== undefined) s.testSeriesTitle = String(body.testSeriesTitle);
-      if (body.testSeriesDescription !== undefined) s.testSeriesDescription = String(body.testSeriesDescription);
-      if (body.testSeriesOriginalPrice !== undefined) s.testSeriesOriginalPrice = Number(body.testSeriesOriginalPrice);
-      if (body.testSeriesOfferPrice !== undefined) s.testSeriesOfferPrice = Number(body.testSeriesOfferPrice);
-      if (body.upiId !== undefined) s.upiId = String(body.upiId).trim();
-      if (body.upiQrUrl !== undefined) s.upiQrUrl = String(body.upiQrUrl);
       if (body.dailyAiLimit !== undefined) s.dailyAiLimit = Math.max(1, Number(body.dailyAiLimit));
+      if (body.dailyGoalTarget !== undefined) {
+        s.dailyGoalTarget = Math.max(1, Math.min(100, Number(body.dailyGoalTarget) || 10));
+      }
+      if (body.boardExamDate !== undefined) s.boardExamDate = String(body.boardExamDate).trim();
       if (body.routinePlannerTitle !== undefined) s.routinePlannerTitle = String(body.routinePlannerTitle);
       if (body.routinePlannerText !== undefined) s.routinePlannerText = String(body.routinePlannerText);
       if (body.announcementBanner !== undefined) s.announcementBanner = String(body.announcementBanner);
@@ -42,7 +39,6 @@ export async function PATCH(request: Request) {
       }
       if (body.aiCustomInstruction !== undefined) s.aiCustomInstruction = String(body.aiCustomInstruction);
       if (body.registrationOpen !== undefined) s.registrationOpen = Boolean(body.registrationOpen);
-      if (body.testSeriesOpen !== undefined) s.testSeriesOpen = Boolean(body.testSeriesOpen);
       if (body.maintenanceMode !== undefined) s.maintenanceMode = Boolean(body.maintenanceMode);
       if (body.maintenanceMessage !== undefined) s.maintenanceMessage = String(body.maintenanceMessage);
       s.updatedAt = new Date().toISOString();

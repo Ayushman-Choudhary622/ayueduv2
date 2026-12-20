@@ -15,9 +15,7 @@ export async function GET() {
 
   const enriched = activeItems
     .map((item) => {
-      const q =
-        db.questions.find((ques) => ques.id === item.questionId) ||
-        db.testSeriesPapers.flatMap((p) => p.questions).find((ques) => ques.id === item.questionId);
+      const q = db.questions.find((ques) => ques.id === item.questionId);
       if (!q) return null;
       const subject = db.subjects.find((s) => s.id === q.subjectId);
       const chapter = db.chapters.find((c) => c.id === q.chapterId);

@@ -5,7 +5,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
-  ClipboardCheck,
+  FileText,
   GraduationCap,
   Lock,
   Mail,
@@ -92,15 +92,15 @@ export function AuthScreen({
             <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200/80 px-2.5 py-1 text-[10px] font-bold text-blue-800">
                 <BookOpen className="h-3 w-3 text-blue-600" />
-                2019–2026 PYQs
+                2022–2026 PYQs
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200/80 px-2.5 py-1 text-[10px] font-bold text-blue-800">
                 <Sparkles className="h-3 w-3 text-sky-500" />
                 vAyu AI Tutor
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200/80 px-2.5 py-1 text-[10px] font-bold text-blue-800">
-                <ClipboardCheck className="h-3 w-3 text-indigo-600" />
-                Board Test Series
+                <FileText className="h-3 w-3 text-indigo-600" />
+                Short Notes
               </span>
             </div>
           </div>

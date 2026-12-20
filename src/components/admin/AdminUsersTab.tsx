@@ -17,7 +17,7 @@ export function AdminUsersTab({
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editBoard, setEditBoard] = useState("CBSE");
-  const [editTsStatus, setEditTsStatus] = useState("not_applied");
+  const [editTarget, setEditTarget] = useState("95%+");
   const [editBonusCredits, setEditBonusCredits] = useState(0);
   const [tempPassword, setTempPassword] = useState("");
 
@@ -39,7 +39,7 @@ export function AdminUsersTab({
     setEditEmail(u.email);
     setEditPhone(u.phone);
     setEditBoard(u.board);
-    setEditTsStatus(u.testSeriesStatus);
+    setEditTarget(u.targetPercentage || "95%+");
     setEditBonusCredits(u.bonusAiCredits || 0);
     setTempPassword("");
   }
@@ -56,7 +56,7 @@ export function AdminUsersTab({
         email: editEmail,
         phone: editPhone,
         board: editBoard,
-        testSeriesStatus: editTsStatus,
+        targetPercentage: editTarget,
         bonusAiCredits: editBonusCredits,
         temporaryPassword: tempPassword || undefined,
       }),
@@ -129,7 +129,7 @@ export function AdminUsersTab({
                 <th className="px-4 py-3">Student</th>
                 <th className="px-4 py-3">Phone & Board</th>
                 <th className="px-4 py-3">Joined</th>
-                <th className="px-4 py-3">Test Series</th>
+                <th className="px-4 py-3">Target</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -156,18 +156,8 @@ export function AdminUsersTab({
                     {new Date(u.createdAt).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        u.testSeriesStatus === "approved"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : u.testSeriesStatus === "pending"
-                          ? "bg-amber-100 text-amber-800"
-                          : u.testSeriesStatus === "rejected"
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {u.testSeriesStatus}
+                    <span className="rounded-full bg-sky-100 text-blue-800 px-2.5 py-0.5 text-[10px] font-bold">
+                      {u.targetPercentage || "95%+"}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -295,17 +285,18 @@ export function AdminUsersTab({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Test Series Access
+                  Target Board %
                 </label>
                 <select
-                  value={editTsStatus}
-                  onChange={(e) => setEditTsStatus(e.target.value)}
+                  value={editTarget}
+                  onChange={(e) => setEditTarget(e.target.value)}
                   className="w-full rounded-xl border border-blue-100 px-3 py-2 text-sm"
                 >
-                  <option value="not_applied">not_applied</option>
-                  <option value="pending">pending</option>
-                  <option value="approved">approved</option>
-                  <option value="rejected">rejected</option>
+                  <option value="98%+">98%+</option>
+                  <option value="95%+">95%+</option>
+                  <option value="90%+">90%+</option>
+                  <option value="85%+">85%+</option>
+                  <option value="80%+">80%+</option>
                 </select>
               </div>
               <div>

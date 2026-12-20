@@ -2,15 +2,16 @@ import type { Metadata, Viewport } from "next";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
+import { ToastProvider } from "@/components/ToastProvider";
 
 export const metadata: Metadata = {
-  title: "AyuEdu — Class 10 Board Exam Preparation",
+  title: "AyuEdu — Class 10 Board Exam Companion",
   description:
-    "All-in-one Class 10 Board Exam PWA: PYQs (2019–2026), Custom Practice, vAyu AI Vision Tutor, Board Test Series & Community Doubt Forum.",
+    "Next-gen Class 10 CBSE Board Exam PWA: 8,538 PYQs (2022–2026), Custom Practice Arena, vAyu AI Vision Tutor, High-Yield Short Notes & Community Doubt Forum.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "AyuEdu",
   },
   icons: {
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1d4ed8",
+  themeColor: "#2563eb",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -34,9 +35,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="font-sans bg-slate-50 text-slate-900 antialiased selection:bg-sky-200 selection:text-blue-950">
+      <body className="font-sans bg-[#f4f7fc] text-slate-900 antialiased selection:bg-sky-200 selection:text-blue-950">
         <PwaRegistrar />
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

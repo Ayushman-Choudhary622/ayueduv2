@@ -6,10 +6,9 @@ import {
   Activity,
   ArrowLeft,
   BookOpen,
-  ClipboardCheck,
-  CreditCard,
   Database,
   Download,
+  FileText,
   LayoutDashboard,
   LogOut,
   MessageCircleQuestion,
@@ -22,17 +21,13 @@ import type {
   AppSettings,
   Chapter,
   DoubtPost,
-  DynamicFormField,
   Question,
   SafeUser,
   Subject,
-  TestSeriesPaper,
-  TestSeriesRegistration,
 } from "@/types";
 import { AdminLogin } from "./AdminLogin";
 import { AdminContentTab } from "./AdminContentTab";
 import { AdminUsersTab } from "./AdminUsersTab";
-import { AdminTestSeriesTab } from "./AdminTestSeriesTab";
 import {
   AdminCmsAndBroadcastTab,
   AdminModerationTab,
@@ -44,8 +39,9 @@ interface AdminOverviewData {
   stats: {
     totalUsers: number;
     activeUsers: number;
-    pendingPayments: number;
     totalPyqs: number;
+    totalNotesFiles: number;
+    totalNotesSubjects: number;
     totalDoubts: number;
     aiQueriesToday: number;
     aiQueriesTotal: number;
@@ -57,20 +53,11 @@ interface AdminOverviewData {
   totalQuestionsCount?: number;
   questionCountsBySubject?: Record<string, number>;
   questionCountsByChapter?: Record<string, number>;
-  registrations: TestSeriesRegistration[];
-  formFields: DynamicFormField[];
-  papers: TestSeriesPaper[];
   doubts: DoubtPost[];
   settings: AppSettings;
 }
 
-type AdminSection =
-  | "overview"
-  | "content"
-  | "users"
-  | "test_series"
-  | "moderation"
-  | "cms";
+type AdminSection = "overview" | "content" | "users" | "moderation" | "cms";
 
 export function AdminDashboard() {
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -111,7 +98,7 @@ export function AdminDashboard() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center text-sm font-semibold">
+      <div className="min-h-screen mesh-bg text-slate-800 flex items-center justify-center text-sm font-bold">
         Loading Super Admin Panel...
       </div>
     );
@@ -125,23 +112,16 @@ export function AdminDashboard() {
     id: AdminSection;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
   }> = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "content", label: "Questions & CSV", icon: BookOpen },
     { id: "users", label: "Users", icon: Users },
-    {
-      id: "test_series",
-      label: "Test Series",
-      icon: ClipboardCheck,
-      badge: data.stats.pendingPayments || undefined,
-    },
     { id: "moderation", label: "Doubts Mod", icon: MessageCircleQuestion },
     { id: "cms", label: "CMS & Push", icon: Settings2 },
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-blue-50 to-indigo-100">
+    <div className="min-h-screen mesh-bg">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 glass-nav border-b px-4 py-3">
         <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3">
@@ -176,7 +156,7 @@ export function AdminDashboard() {
           </button>
         </div>
 
-        {/* Navigation Strip (Desktop & Mobile friendly) */}
+        {/* Navigation Strip */}
         <div className="mx-auto max-w-6xl mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -194,11 +174,6 @@ export function AdminDashboard() {
               >
                 <Icon className="h-3.5 w-3.5" />
                 {item.label}
-                {item.badge !== undefined && (
-                  <span className="rounded-full bg-amber-400 text-slate-950 px-1.5 py-0.2 text-[10px] font-extrabold">
-                    {item.badge}
-                  </span>
-                )}
               </button>
             );
           })}
@@ -221,7 +196,7 @@ export function AdminDashboard() {
               <div className="flex items-center gap-2 font-semibold">
                 <Database className="h-4 w-4 shrink-0" />
                 {data.persistenceMode === "supabase"
-                  ? "Supabase PostgreSQL Connected — All questions, users, payments & progress persist permanently."
+                  ? "Supabase PostgreSQL Connected — All questions, users, doubts & progress persist permanently."
                   : data.persistenceMode === "supabase_error"
                   ? `Supabase Error: ${data.persistenceError || "Tables missing or key invalid — run supabase/schema.sql in Supabase SQL Editor."}`
                   : "Local/Ephemeral Mode — Connect NEXT_PUBLIC_SUPABASE_URL & keys in Vercel Env Vars for permanent cloud persistence."}
@@ -229,20 +204,30 @@ export function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => {
-                  const blob = new Blob([JSON.stringify(data, null, 2)], {
+                  const summary = {
+                    exportedAt: new Date().toISOString(),
+                    stats: data.stats,
+                    settings: data.settings,
+                    users: data.users,
+                    subjects: data.subjects,
+                    chapters: data.chapters,
+                    doubts: data.doubts,
+                    note: "Export full PYQ bank as .xlsx from Questions & CSV tab.",
+                  };
+                  const blob = new Blob([JSON.stringify(summary, null, 2)], {
                     type: "application/json",
                   });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = `ayuedu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                  a.download = `ayuedu-summary-backup-${new Date().toISOString().slice(0, 10)}.json`;
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-current/20 px-3 py-1.5 font-bold hover:opacity-90 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export JSON Backup
+                Export Summary JSON
               </button>
             </div>
 
@@ -250,8 +235,12 @@ export function AdminDashboard() {
               {[
                 { label: "Total Students", val: data.stats.totalUsers, icon: Users },
                 { label: "Active (24h)", val: data.stats.activeUsers, icon: Activity },
-                { label: "Pending Payments", val: data.stats.pendingPayments, icon: CreditCard },
-                { label: "Total PYQs", val: data.stats.totalPyqs, icon: BookOpen },
+                { label: "Total PYQs", val: data.stats.totalPyqs.toLocaleString(), icon: BookOpen },
+                {
+                  label: "Short Notes Files",
+                  val: `${data.stats.totalNotesFiles} (${data.stats.totalNotesSubjects} sub)`,
+                  icon: FileText,
+                },
                 { label: "Community Doubts", val: data.stats.totalDoubts, icon: MessageCircleQuestion },
                 {
                   label: "vAyu AI Today",
@@ -265,7 +254,7 @@ export function AdminDashboard() {
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
                       <Icon className="h-4 w-4" />
                     </div>
-                    <div className="text-xl font-extrabold text-slate-900">{kpi.val}</div>
+                    <div className="text-lg font-extrabold text-slate-900 tabular-nums">{kpi.val}</div>
                     <div className="text-[11px] font-semibold text-slate-500">{kpi.label}</div>
                   </div>
                 );
@@ -285,10 +274,10 @@ export function AdminDashboard() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSection("test_series")}
+                    onClick={() => setSection("moderation")}
                     className="rounded-2xl bg-white border border-blue-100 p-3 text-left font-bold text-blue-800 hover:bg-blue-50 cursor-pointer"
                   >
-                    Review UPI Payments ({data.stats.pendingPayments})
+                    Moderate Doubts ({data.stats.totalDoubts})
                   </button>
                   <button
                     type="button"
@@ -302,18 +291,22 @@ export function AdminDashboard() {
                     onClick={() => setSection("cms")}
                     className="rounded-2xl bg-white border border-blue-100 p-3 text-left font-bold text-blue-800 hover:bg-blue-50 cursor-pointer"
                   >
-                    Edit Branding & AI Limit
+                    Edit Countdown &amp; AI Limit
                   </button>
                 </div>
               </div>
 
               <div className="glass-card rounded-3xl p-5 space-y-2.5">
-                <h3 className="text-sm font-extrabold text-slate-900">Free-Tier Guardrails Active</h3>
-                <div className="text-xs text-slate-600 space-y-1.5">
-                  <div>• Client-side WebP/JPEG image compression (&lt;200KB) enabled on all uploads</div>
+                <h3 className="text-sm font-extrabold text-slate-900">Short Notes Library (GitHub)</h3>
+                <div className="text-xs text-slate-600 space-y-1.5 leading-relaxed">
+                  <div>
+                    • Add PDFs &amp; images into <code>public/notes/&lt;Subject&gt;/&lt;Chapter&gt;/</code> in GitHub.
+                  </div>
+                  <div>• Pushing to <code>main</code> auto-regenerates <code>notes-manifest.json</code> on Vercel.</div>
                   <div>• Daily vAyu AI cap: <strong>{data.settings.dailyAiLimit} queries/student/day</strong></div>
-                  <div>• Smart local catalog cache + batched progress sync active</div>
-                  <div>• Test Series Offer: <strong>₹{data.settings.testSeriesOfferPrice}</strong> (<s>₹{data.settings.testSeriesOriginalPrice}</s>) via UPI <code>{data.settings.upiId}</code></div>
+                  <div>
+                    • Board Exam Countdown Target: <strong>{data.settings.boardExamDate || "2027-02-15"}</strong>
+                  </div>
                 </div>
               </div>
             </div>
@@ -333,15 +326,6 @@ export function AdminDashboard() {
 
         {section === "users" && (
           <AdminUsersTab users={data.users} onRefresh={loadOverview} />
-        )}
-
-        {section === "test_series" && (
-          <AdminTestSeriesTab
-            registrations={data.registrations}
-            formFields={data.formFields}
-            papers={data.papers}
-            onRefresh={loadOverview}
-          />
         )}
 
         {section === "moderation" && (

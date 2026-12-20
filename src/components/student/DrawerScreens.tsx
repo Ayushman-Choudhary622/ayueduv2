@@ -28,6 +28,7 @@ export function EditProfileScreen({
   const [fullName, setFullName] = useState(user.fullName);
   const [phone, setPhone] = useState(user.phone);
   const [board, setBoard] = useState(user.board);
+  const [targetPercentage, setTargetPercentage] = useState(user.targetPercentage || "95%+");
   const [password, setPassword] = useState("");
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || "");
   const [imgNote, setImgNote] = useState("");
@@ -57,6 +58,7 @@ export function EditProfileScreen({
           fullName,
           phone,
           board,
+          targetPercentage,
           avatarUrl,
           password: password || undefined,
         }),
@@ -134,6 +136,23 @@ export function EditProfileScreen({
             <option value="State Board">State Board</option>
           </select>
         </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-bold text-slate-700 mb-1">
+          Target Board Percentage
+        </label>
+        <select
+          value={targetPercentage}
+          onChange={(e) => setTargetPercentage(e.target.value)}
+          className="w-full rounded-xl border border-blue-100 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-500"
+        >
+          <option value="98%+">98%+ (Topper)</option>
+          <option value="95%+">95%+ (Distinction)</option>
+          <option value="90%+">90%+ (Merit)</option>
+          <option value="85%+">85%+</option>
+          <option value="80%+">80%+</option>
+        </select>
       </div>
 
       <div>
@@ -535,9 +554,9 @@ export function HamburgerDrawer({
         <div className="fixed inset-0 z-60 bg-slate-950/60 flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white p-5 space-y-4 shadow-2xl">
             <h3 className="text-base font-extrabold text-slate-900">Delete Account Permanently?</h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              This will permanently erase your AyuEdu profile, PYQ progress, Improvement Book, and Test Series history. This cannot be undone.
-            </p>
+        <div className="text-xs text-slate-600 leading-relaxed">
+          This will permanently erase your AyuEdu profile, PYQ progress, and Improvement Book. This cannot be undone.
+        </div>
             <div className="flex gap-2.5">
               <button
                 type="button"

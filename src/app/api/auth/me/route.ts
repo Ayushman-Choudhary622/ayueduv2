@@ -51,6 +51,8 @@ export async function PATCH(request: Request) {
     const fullName = body.fullName !== undefined ? String(body.fullName).trim() : undefined;
     const phone = body.phone !== undefined ? String(body.phone).trim() : undefined;
     const board = body.board !== undefined ? String(body.board).trim() : undefined;
+    const targetPercentage =
+      body.targetPercentage !== undefined ? String(body.targetPercentage).trim() : undefined;
     const password = body.password ? String(body.password) : undefined;
     let avatarUrl = body.avatarUrl !== undefined ? String(body.avatarUrl) : undefined;
 
@@ -65,6 +67,7 @@ export async function PATCH(request: Request) {
       if (fullName) target.fullName = fullName;
       if (phone !== undefined) target.phone = phone;
       if (board) target.board = board;
+      if (targetPercentage) target.targetPercentage = targetPercentage;
       if (avatarUrl !== undefined) target.avatarUrl = avatarUrl;
       if (password && password.length >= 6) {
         target.passwordHash = await bcrypt.hash(password, 8);
@@ -92,8 +95,6 @@ export async function DELETE() {
     draft.users = draft.users.filter((u) => u.id !== user.id);
     draft.chapterProgress = draft.chapterProgress.filter((p) => p.userId !== user.id);
     draft.improvementBook = draft.improvementBook.filter((i) => i.userId !== user.id);
-    draft.testSeriesRegistrations = draft.testSeriesRegistrations.filter((r) => r.userId !== user.id);
-    draft.testSeriesAttempts = draft.testSeriesAttempts.filter((a) => a.userId !== user.id);
     draft.aiThreads = draft.aiThreads.filter((t) => t.userId !== user.id);
     draft.aiUsage = draft.aiUsage.filter((u) => u.userId !== user.id);
     draft.doubts = draft.doubts.filter((d) => d.authorId !== user.id);

@@ -213,7 +213,7 @@ export function AdminCmsAndBroadcastTab({
   const [sendingNotif, setSendingNotif] = useState(false);
 
   async function handleImagePick(
-    key: "logoUrl" | "splashBannerUrl" | "testSeriesBannerUrl" | "upiQrUrl",
+    key: "logoUrl" | "splashBannerUrl",
     e: React.ChangeEvent<HTMLInputElement>
   ) {
     const file = e.target.files?.[0];
@@ -278,7 +278,7 @@ export function AdminCmsAndBroadcastTab({
               Dynamic App Branding & CMS Settings
             </h2>
             <p className="text-xs text-slate-500">
-              Replace any image, pricing, UPI QR, daily AI quota, or Routine Planner text live.
+              Manage app branding, board exam countdown date, daily goal, AI quota &amp; feature flags live.
             </p>
           </div>
           <button
@@ -298,13 +298,11 @@ export function AdminCmsAndBroadcastTab({
         )}
 
         {/* Images Upload Grid */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           {(
             [
               { key: "logoUrl", label: "App Logo" },
-              { key: "splashBannerUrl", label: "Splash Banner" },
-              { key: "testSeriesBannerUrl", label: "Test Series Banner" },
-              { key: "upiQrUrl", label: "UPI QR Code Image" },
+              { key: "splashBannerUrl", label: "Splash Banner (optional)" },
             ] as const
           ).map((item) => (
             <div
@@ -351,39 +349,29 @@ export function AdminCmsAndBroadcastTab({
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-4 gap-3 text-xs">
+        <div className="grid sm:grid-cols-3 gap-3 text-xs">
           <div>
             <label className="block font-bold text-slate-700 mb-1">
-              Test Series Original Price (₹)
+              Board Exam Date (Countdown)
             </label>
             <input
-              type="number"
-              value={form.testSeriesOriginalPrice}
-              onChange={(e) =>
-                setForm({ ...form, testSeriesOriginalPrice: Number(e.target.value) })
-              }
+              type="date"
+              value={form.boardExamDate || "2027-02-15"}
+              onChange={(e) => setForm({ ...form, boardExamDate: e.target.value })}
               className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2"
             />
           </div>
           <div>
             <label className="block font-bold text-slate-700 mb-1">
-              Test Series Offer Price (₹)
+              Daily Question Goal / Student
             </label>
             <input
               type="number"
-              value={form.testSeriesOfferPrice}
-              onChange={(e) =>
-                setForm({ ...form, testSeriesOfferPrice: Number(e.target.value) })
-              }
+              min={1}
+              max={100}
+              value={form.dailyGoalTarget ?? 10}
+              onChange={(e) => setForm({ ...form, dailyGoalTarget: Number(e.target.value) })}
               className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2"
-            />
-          </div>
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">UPI ID</label>
-            <input
-              value={form.upiId}
-              onChange={(e) => setForm({ ...form, upiId: e.target.value })}
-              className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2 font-mono"
             />
           </div>
           <div>
@@ -400,31 +388,11 @@ export function AdminCmsAndBroadcastTab({
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-3 text-xs">
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">Test Series Title</label>
-            <input
-              value={form.testSeriesTitle}
-              onChange={(e) => setForm({ ...form, testSeriesTitle: e.target.value })}
-              className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2"
-            />
-          </div>
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">Top Announcement Banner</label>
-            <input
-              value={form.announcementBanner || ""}
-              onChange={(e) => setForm({ ...form, announcementBanner: e.target.value })}
-              className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2"
-            />
-          </div>
-        </div>
-
         <div className="text-xs">
-          <label className="block font-bold text-slate-700 mb-1">Test Series Description</label>
-          <textarea
-            rows={2}
-            value={form.testSeriesDescription}
-            onChange={(e) => setForm({ ...form, testSeriesDescription: e.target.value })}
+          <label className="block font-bold text-slate-700 mb-1">Top Announcement Banner</label>
+          <input
+            value={form.announcementBanner || ""}
+            onChange={(e) => setForm({ ...form, announcementBanner: e.target.value })}
             className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2"
           />
         </div>
@@ -456,7 +424,7 @@ export function AdminCmsAndBroadcastTab({
             AI Engine & Platform Access Controls
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid sm:grid-cols-3 gap-3">
             <label className="flex items-center gap-2 font-bold text-slate-800 bg-white rounded-xl px-3 py-2 border border-blue-100 cursor-pointer">
               <input
                 type="checkbox"
@@ -473,15 +441,6 @@ export function AdminCmsAndBroadcastTab({
                 onChange={(e) => setForm({ ...form, registrationOpen: e.target.checked })}
               />
               Allow New Sign-Ups
-            </label>
-
-            <label className="flex items-center gap-2 font-bold text-slate-800 bg-white rounded-xl px-3 py-2 border border-blue-100 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.testSeriesOpen !== false}
-                onChange={(e) => setForm({ ...form, testSeriesOpen: e.target.checked })}
-              />
-              Test Series Open
             </label>
 
             <label className="flex items-center gap-2 font-bold text-rose-700 bg-white rounded-xl px-3 py-2 border border-rose-200 cursor-pointer">

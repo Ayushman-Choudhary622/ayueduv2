@@ -24,9 +24,9 @@ import { InlineRichText } from "@/components/MarkdownLite";
 
 const SAMPLE_ROWS = [
   {
-    subject: "Mathematics",
-    chapter: "Real Numbers & Polynomials",
-    year: 2024,
+    subject: "Mathematics Standard",
+    chapter: "Real Numbers",
+    year: "2024 (Set 30/1/1)",
     type: "MCQ",
     difficulty: "Medium",
     marks: 1,
@@ -73,8 +73,7 @@ export function AdminContentTab({
   onRefresh: () => Promise<void>;
 }) {
   // Bulk Import State
-  const [targetSource, setTargetSource] = useState<"pyq" | "custom" | "test_series">("pyq");
-  const [paperNumber, setPaperNumber] = useState<1 | 2>(1);
+  const [targetSource, setTargetSource] = useState<"pyq" | "custom">("pyq");
   const [parsedRows, setParsedRows] = useState<Array<Record<string, unknown>>>([]);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -210,7 +209,6 @@ export function AdminContentTab({
           body: JSON.stringify({
             kind: "bulk_import",
             targetSource,
-            paperNumber,
             rows: chunk,
           }),
         });
@@ -570,32 +568,15 @@ export function AdminContentTab({
             <label className="block text-xs font-bold text-slate-700 mb-1">Import Target</label>
             <select
               value={targetSource}
-              onChange={(e) =>
-                setTargetSource(e.target.value as "pyq" | "custom" | "test_series")
-              }
+              onChange={(e) => setTargetSource(e.target.value as "pyq" | "custom")}
               className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2 text-sm outline-none"
             >
               <option value="pyq">PYQs Bank</option>
               <option value="custom">Custom Practice Bank</option>
-              <option value="test_series">Test Series Paper</option>
             </select>
           </div>
 
-          {targetSource === "test_series" && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Target Paper</label>
-              <select
-                value={paperNumber}
-                onChange={(e) => setPaperNumber(Number(e.target.value) as 1 | 2)}
-                className="w-full rounded-xl border border-blue-100 bg-white px-3 py-2 text-sm outline-none"
-              >
-                <option value={1}>Probable Paper 1</option>
-                <option value={2}>Probable Paper 2</option>
-              </select>
-            </div>
-          )}
-
-          <div className={targetSource === "test_series" ? "" : "sm:col-span-2"}>
+          <div className="sm:col-span-2">
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Choose .csv or .xlsx File
             </label>
@@ -666,7 +647,7 @@ export function AdminContentTab({
             {subjects.map((sub) => {
               const subQCount =
                 questionCountsBySubject?.[sub.id] ??
-                questions.filter((q) => q.subjectId === sub.id && q.source !== "test_series").length;
+                questions.filter((q) => q.subjectId === sub.id).length;
               return (
                 <div
                   key={sub.id}
@@ -796,7 +777,7 @@ export function AdminContentTab({
               const sName = subjects.find((s) => s.id === ch.subjectId)?.name || "";
               const chQCount =
                 questionCountsByChapter?.[ch.id] ??
-                questions.filter((q) => q.chapterId === ch.id && q.source !== "test_series").length;
+                questions.filter((q) => q.chapterId === ch.id).length;
               return (
                 <div
                   key={ch.id}

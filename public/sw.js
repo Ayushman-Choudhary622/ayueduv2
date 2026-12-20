@@ -1,11 +1,9 @@
-const CACHE_NAME = "ayuedu-pwa-v2";
+const CACHE_NAME = "ayuedu-pwa-v3";
 const STATIC_ASSETS = [
   "/manifest.json",
   "/icons/icon-192.svg",
   "/icons/icon-512.svg",
   "/images/ayuedu-logo.svg",
-  "/images/upi-qr-demo.svg",
-  "/images/test-series-banner.svg",
 ];
 
 self.addEventListener("install", (event) => {
@@ -38,7 +36,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Stale-while-revalidate only for immutable static assets
+  // Stale-while-revalidate for static assets (including /notes/ PDFs & images)
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
