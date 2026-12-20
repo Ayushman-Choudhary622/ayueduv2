@@ -568,7 +568,7 @@ export function StudentApp() {
               )}
 
               {!drawerScreen && activeTab === "notes" && (
-                <NotesTab user={user} onOpenDoubts={() => switchTab("doubts")} />
+                <NotesTab onOpenDoubts={() => switchTab("doubts")} />
               )}
 
               {!drawerScreen && activeTab === "doubts" && (

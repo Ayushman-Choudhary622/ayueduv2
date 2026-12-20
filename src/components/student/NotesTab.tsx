@@ -3,23 +3,19 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
-  EyeOff,
   File,
   FileText,
   Folder,
   FolderOpen,
   Image as ImageIcon,
-  Lock,
   MessageSquare,
   RefreshCw,
   Search,
-  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
-import type { NotesFileItem, NotesFolderItem, NotesItem, NotesManifest, SafeUser } from "@/types";
+import type { NotesFileItem, NotesFolderItem, NotesItem, NotesManifest } from "@/types";
 import { triggerHaptic } from "@/lib/haptics";
-import { useToast } from "@/components/ToastProvider";
 
 function formatFileSize(bytes: number): string {
   if (!bytes || bytes < 1024) return `${bytes || 0} B`;
@@ -88,13 +84,10 @@ function flattenAllFiles(
 }
 
 export function NotesTab({
-  user,
   onOpenDoubts,
 }: {
-  user?: SafeUser | null;
   onOpenDoubts?: () => void;
 }) {
-  const { showToast } = useToast();
   const [manifest, setManifest] = useState<NotesManifest | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +96,6 @@ export function NotesTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPath, setCurrentPath] = useState<string[]>([]);
   const [previewFile, setPreviewFile] = useState<NotesFileItem | null>(null);
-  const [shieldActive, setShieldActive] = useState(false);
 
   async function loadNotes() {
     setLoading(true);
@@ -127,60 +119,6 @@ export function NotesTab({
   useEffect(() => {
     loadNotes();
   }, []);
-
-  // Anti-screenshot / anti-save / anti-print guards while a protected note is open
-  useEffect(() => {
-    if (!previewFile) {
-      setShieldActive(false);
-      return;
-    }
-
-    const triggerShield = (msg?: string) => {
-      setShieldActive(true);
-      triggerHaptic("error");
-      if (msg) showToast(msg, "error");
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if (key === "printscreen" || e.keyCode === 44) {
-        e.preventDefault();
-        navigator.clipboard?.writeText?.("").catch(() => {});
-        triggerShield("Screenshots are restricted for protected notes");
-        setTimeout(() => setShieldActive(false), 1800);
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && (key === "s" || key === "p" || key === "u")) {
-        e.preventDefault();
-        triggerShield("Saving and printing notes is disabled");
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === "s" || key === "i" || key === "j")) {
-        e.preventDefault();
-        triggerShield("Protected note view — capture restricted");
-        setTimeout(() => setShieldActive(false), 1800);
-      }
-    };
-
-    const handleVisibility = () => {
-      if (document.hidden) setShieldActive(true);
-      else setShieldActive(false);
-    };
-    const handleBlur = () => setShieldActive(true);
-    const handleFocus = () => setShieldActive(false);
-
-    window.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("blur", handleBlur);
-    window.addEventListener("focus", handleFocus);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("blur", handleBlur);
-      window.removeEventListener("focus", handleFocus);
-    };
-  }, [previewFile, showToast]);
 
   const subjectFolders = useMemo(
     () => (manifest?.items || []).filter((i): i is NotesFolderItem => i.kind === "folder"),
@@ -239,10 +177,6 @@ export function NotesTab({
     setCurrentPath((prev) => prev.slice(0, -1));
   }
 
-  const watermarkText = user
-    ? `${user.fullName} • ${user.email}`
-    : "AyuEdu Protected Study Material";
-
   return (
     <div className="space-y-3.5 pb-6 animate-slide-in">
       {/* Header Title Card */}
@@ -252,11 +186,10 @@ export function NotesTab({
             <Sparkles className="h-4.5 w-4.5 text-blue-600" />
             High-Yield Short Notes
           </h2>
-          <p className="text-[11px] text-slate-500 font-medium flex items-center gap-1">
-            <Lock className="h-3 w-3 text-blue-500" />
+          <p className="text-[11px] text-slate-500 font-medium">
             {totalFiles > 0
-              ? `${subjectFolders.length} Subjects • ${totalFiles} View-Only Notes`
-              : `${subjectFolders.length || 7} Subjects • Protected Library`}
+              ? `${subjectFolders.length} Subjects • ${totalFiles} Study Notes`
+              : `${subjectFolders.length || 7} Subjects • Notes Library`}
           </p>
         </div>
         <button
@@ -423,9 +356,6 @@ export function NotesTab({
                       >
                         {file.ext.replace(".", "") || file.fileType}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-slate-400">
-                        <Lock className="h-2.5 w-2.5" /> View Only
-                      </span>
                       <span className="text-slate-400">{formatFileSize(file.sizeBytes)}</span>
                     </div>
                   </div>
@@ -439,7 +369,7 @@ export function NotesTab({
                   }}
                   className="w-full lean-blue-gradient text-white text-xs font-bold py-2.5 rounded-xl shadow-sm press-scale cursor-pointer"
                 >
-                  Read Protected Notes →
+                  Read Notes →
                 </button>
               </div>
             ))}
@@ -541,14 +471,14 @@ export function NotesTab({
                   );
                 }
 
-                // File Item (View-Only, Protected)
+                // File Item (View-Only inline reader)
                 const isPdf = item.fileType === "pdf";
                 const isImg = item.fileType === "image";
 
                 return (
                   <div
                     key={item.path}
-                    className="glass-card rounded-3xl p-3.5 space-y-3 border-slate-200/80 select-none"
+                    className="glass-card rounded-3xl p-3.5 space-y-3 border-slate-200/80"
                     onContextMenu={(e) => e.preventDefault()}
                   >
                     <div className="flex items-center gap-3">
@@ -567,8 +497,7 @@ export function NotesTab({
                             alt={item.displayName}
                             loading="lazy"
                             draggable={false}
-                            onDragStart={(e) => e.preventDefault()}
-                            className="h-full w-full object-cover pointer-events-none"
+                            className="h-full w-full object-cover"
                           />
                         </button>
                       ) : (
@@ -610,9 +539,6 @@ export function NotesTab({
                             )}
                             {isPdf ? "PDF" : isImg ? "IMAGE" : item.ext.replace(".", "") || "FILE"}
                           </span>
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-600">
-                            <ShieldCheck className="h-3 w-3" /> View Only
-                          </span>
                           <span className="text-slate-400">{formatFileSize(item.sizeBytes)}</span>
                         </div>
                       </div>
@@ -626,7 +552,7 @@ export function NotesTab({
                       }}
                       className="w-full lean-blue-gradient text-white text-xs font-bold py-2.5 rounded-xl shadow-xs press-scale cursor-pointer"
                     >
-                      {isPdf ? "Read Protected PDF →" : isImg ? "View Protected Image →" : "Open Note →"}
+                      {isPdf ? "Read PDF →" : isImg ? "View Image →" : "Open Note →"}
                     </button>
                   </div>
                 );
@@ -663,91 +589,57 @@ export function NotesTab({
         </button>
       )}
 
-      {/* Protected Anti-Download & Anti-Screenshot Viewer Modal */}
+      {/* Clean Inline View-Only Reader Modal (Mobile-Friendly, No Watermark) */}
       {previewFile && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-xs flex flex-col p-3 animate-slide-in select-none protected-note-viewer"
-          style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex flex-col p-1.5 sm:p-3 animate-slide-in protected-note-viewer"
           onContextMenu={(e) => e.preventDefault()}
-          onDragStart={(e) => e.preventDefault()}
         >
-          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-2.5 mb-2.5 shadow-lg">
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-2.5 mb-2 shadow-lg shrink-0">
             <div className="min-w-0">
               <div className="text-xs font-extrabold text-slate-900 truncate">
                 {previewFile.displayName}
               </div>
-              <div className="text-[10px] font-semibold text-blue-700 flex items-center gap-1">
-                <ShieldCheck className="h-3 w-3 shrink-0" />
-                Protected View • Downloads &amp; Print Disabled
+              <div className="text-[10px] font-semibold text-slate-500">
+                View Only • {formatFileSize(previewFile.sizeBytes)}
               </div>
             </div>
             <button
               type="button"
               onClick={() => setPreviewFile(null)}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 press-scale cursor-pointer"
               title="Close"
+              aria-label="Close note viewer"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4.5 w-4.5" />
             </button>
           </div>
 
-          <div className="relative flex-1 overflow-hidden rounded-2xl bg-white flex items-center justify-center">
-            {/* Actual Content */}
-            <div
-              className={`w-full h-full flex items-center justify-center overflow-auto transition-all duration-150 ${
-                shieldActive ? "blur-2xl opacity-15 pointer-events-none" : ""
-              }`}
-            >
-              {previewFile.fileType === "image" ? (
-                // eslint-disable-next-line @next/next/no-img-element
+          <div className="relative flex-1 min-h-0 overflow-hidden rounded-2xl bg-white flex flex-col shadow-xl">
+            {previewFile.fileType === "image" ? (
+              <div className="w-full h-full overflow-auto flex items-center justify-center p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={previewFile.url}
                   alt={previewFile.displayName}
                   draggable={false}
                   onContextMenu={(e) => e.preventDefault()}
-                  onDragStart={(e) => e.preventDefault()}
-                  className="max-h-full max-w-full object-contain p-2 pointer-events-none"
+                  className="max-h-full max-w-full object-contain"
                 />
-              ) : previewFile.fileType === "pdf" ? (
-                <iframe
-                  src={`${previewFile.url}#toolbar=0&navpanes=0&scrollbar=1`}
-                  title={previewFile.displayName}
-                  className="w-full h-full min-h-[72vh] rounded-2xl border-0"
-                  sandbox="allow-scripts allow-same-origin"
-                />
-              ) : (
-                <div className="p-8 text-center space-y-2">
-                  <File className="h-10 w-10 text-blue-500 mx-auto" />
-                  <p className="text-sm font-bold text-slate-800">{previewFile.name}</p>
-                  <p className="text-xs text-slate-500">
-                    Inline preview unavailable for this file format.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Subtle Repeating Diagonal Student Watermark Overlay */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden grid grid-cols-2 grid-rows-4 place-items-center opacity-[0.14]"
-            >
-              {Array.from({ length: 8 }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className="-rotate-24 text-[11px] font-extrabold text-slate-800 whitespace-nowrap select-none tracking-wide"
-                >
-                  {watermarkText}
-                </span>
-              ))}
-            </div>
-
-            {/* Privacy Shield Overlay on blur / tab switch / PrintScreen */}
-            {shieldActive && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/75 text-white p-6 text-center space-y-2">
-                <EyeOff className="h-10 w-10 text-sky-300" />
-                <div className="text-sm font-extrabold">Protected Note Shield Active</div>
-                <p className="text-xs text-slate-200 max-w-xs">
-                  Return focus to this window to continue reading. Downloads, printing, and captures are restricted.
+              </div>
+            ) : previewFile.fileType === "pdf" ? (
+              <iframe
+                src={previewFile.url}
+                title={previewFile.displayName}
+                className="w-full h-full flex-1 border-0 bg-white"
+                allow="fullscreen"
+              />
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-2">
+                <File className="h-10 w-10 text-blue-500 mx-auto" />
+                <p className="text-sm font-bold text-slate-800">{previewFile.name}</p>
+                <p className="text-xs text-slate-500">
+                  Inline preview unavailable for this file format.
                 </p>
               </div>
             )}
